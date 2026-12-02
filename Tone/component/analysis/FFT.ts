@@ -40,6 +40,7 @@ export class FFT extends MeterBase<FFTOptions, 1> {
 		this.normalRange = options.normalRange;
 		this._analyser.type = "fft";
 		this.size = options.size;
+		this.smoothing = options.smoothing;
 	}
 
 	static getDefaults(): FFTOptions {
