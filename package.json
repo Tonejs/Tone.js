@@ -1,6 +1,6 @@
 {
 	"name": "tone",
-	"version": "15.5.74",
+	"version": "15.5.75",
 	"description": "A Web Audio framework for making interactive music in the browser.",
 	"type": "module",
 	"main": "build/esm/index.js",
