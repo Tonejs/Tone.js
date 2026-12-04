@@ -131,9 +131,9 @@ describe("ToneAudioBuffers", () => {
 	});
 
 	it("keeps the base URL for files added after a data URL", async () => {
-		// Mono PCM WAV containing one silent frame.
+		// Mono 44.1 kHz PCM WAV containing four silent frames.
 		const inline =
-			"data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAgLsAAAB3AQACABAAZGF0YQIAAAAAAA==";
+			"data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQgAAAAAAAAAAAAAAA==";
 		const buffers = new ToneAudioBuffers(
 			{ inline, file: "hh.wav" },
 			() => {},
