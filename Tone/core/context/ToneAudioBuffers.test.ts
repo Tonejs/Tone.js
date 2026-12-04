@@ -111,6 +111,42 @@ describe("ToneAudioBuffers", () => {
 		expect(buffer.loaded).to.be.false;
 	});
 
+	it("notifies once after both ready and pending buffers are loaded", async () => {
+		const ready = await ToneAudioBuffer.load(testFile);
+		const pending = new ToneAudioBuffer(testFile2);
+		let calls = 0;
+		const buffers = new ToneAudioBuffers(
+			{ ready, pending, file: testFile },
+			() => {
+				expect(buffers.loaded).to.be.true;
+				calls++;
+			}
+		);
+
+		expect(calls).to.equal(0);
+		await ToneAudioBuffer.loaded();
+		expect(calls).to.equal(1);
+		buffers.dispose();
+		pending.dispose();
+	});
+
+	it("keeps the base URL for files added after a data URL", async () => {
+		// Mono 44.1 kHz PCM WAV containing four silent frames.
+		const inline =
+			"data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQgAAAAAAAAAAAAAAA==";
+		const buffers = new ToneAudioBuffers(
+			{ inline, file: "hh.wav" },
+			() => {},
+			"./test/audio/"
+		);
+
+		await ToneAudioBuffer.loaded();
+		expect(buffers.get("inline").length).to.be.greaterThan(0);
+		expect(buffers.get("file").length).to.be.greaterThan(0);
+		expect(buffers.baseUrl).to.equal("./test/audio/");
+		buffers.dispose();
+	});
+
 	it("can load from a base url", async () => {
 		const buffer = new ToneAudioBuffers(
 			{
