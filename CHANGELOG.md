@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.75](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.76](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -70,6 +70,7 @@
 
 ### Chores
 
+- **deps:** Bump websocket-driver and webpack-dev-server ([#1553](https://github.com/Tonejs/Tone.js/pull/1553)) (`72b45c6`)
 - Updating examples testers ([#1539](https://github.com/Tonejs/Tone.js/pull/1539)) (`917514f`)
 - **deps:** Bump @simple-git/argv-parser and simple-git ([#1519](https://github.com/Tonejs/Tone.js/pull/1519)) (`59f486c`)
 - **deps:** Bump serialize-javascript and mocha ([#1494](https://github.com/Tonejs/Tone.js/pull/1494)) (`2610ef9`)
