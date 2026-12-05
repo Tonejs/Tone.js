@@ -106,7 +106,7 @@
 		"ua-parser-js": "^0.7.31",
 		"webpack": "^5.91.0",
 		"webpack-cli": "^5.1.4",
-		"webpack-dev-server": "^5.2.0",
+		"webpack-dev-server": "^6.1.0",
 		"yargs": "^17.3.0",
 		"zx": "^8.0.2"
 	},
