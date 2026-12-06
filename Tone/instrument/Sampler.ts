@@ -195,9 +195,8 @@ export class Sampler extends Instrument<SamplerOptions> {
 		this._loopStart = options.loopStart;
 		this._loopEnd = options.loopEnd;
 
-		// invoke the callback if it's already loaded
-		if (this._buffers.loaded) {
-			// invoke onload deferred
+		// An empty sample map has no buffer to invoke the callback.
+		if (Object.keys(urlMap).length === 0) {
 			Promise.resolve().then(options.onload);
 		}
 	}

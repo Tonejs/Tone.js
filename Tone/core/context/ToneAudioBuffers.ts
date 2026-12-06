@@ -151,23 +151,22 @@ export class ToneAudioBuffers extends Tone {
 		callback: () => void = noOp,
 		onerror: (e: Error) => void = noOp
 	): this {
+		let source = url;
 		if (isString(url)) {
 			// don't include the baseUrl if the url is a base64 encoded sound
-			if (
-				this.baseUrl &&
-				url.trim().substring(0, 11).toLowerCase() === "data:audio/"
-			) {
-				this.baseUrl = "";
+			const isDataUrl = url
+				.trim()
+				.toLowerCase()
+				.startsWith("data:audio/");
+			if (this.baseUrl && !isDataUrl) {
+				source = this.baseUrl + url;
 			}
-			this._buffers.set(
-				name.toString(),
-				new ToneAudioBuffer(this.baseUrl + url, callback, onerror)
-			);
-		} else {
-			this._buffers.set(
-				name.toString(),
-				new ToneAudioBuffer(url, callback, onerror)
-			);
+		}
+		const buffer = new ToneAudioBuffer(source, callback, onerror);
+		this._buffers.set(name.toString(), buffer);
+		if (buffer.loaded) {
+			// Already decoded inputs have no pending download to notify the caller.
+			Promise.resolve().then(callback);
 		}
 		return this;
 	}
