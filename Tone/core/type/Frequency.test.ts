@@ -314,5 +314,19 @@ describe("FrequencyClass", () => {
 			expect(Frequency(4).toSeconds()).to.equal(0.25);
 			expect(Frequency("2hz").toSeconds()).to.equal(0.5);
 		});
+
+		it("converts frequency into the ticks of one period", () => {
+			return Offline(({ transport }) => {
+				expect(Frequency("4n").toTicks()).to.equal(transport.PPQ);
+				expect(Frequency("8n").toTicks()).to.equal(transport.PPQ / 2);
+				expect(Frequency("2n").toTicks()).to.equal(transport.PPQ * 2);
+				expect(Frequency("1m").toTicks()).to.equal(transport.PPQ * 4);
+				// 1hz is one second, which is two quarter notes at 120bpm
+				expect(Frequency(1).toTicks()).to.equal(transport.PPQ * 2);
+				expect(Ticks(Frequency("8n")).valueOf()).to.equal(
+					transport.PPQ / 2
+				);
+			});
+		});
 	});
 });
