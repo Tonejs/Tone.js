@@ -28,10 +28,27 @@ export interface PlayerOptions extends SourceOptions {
 
 /**
  * Player is an audio file player with start, loop, and stop functions.
+ *
+ * By default, `start` and `stop` use AudioContext time. Call {@link Player.sync | sync()}
+ * before scheduling them to use positions on the Transport timeline instead.
+ * The Transport then controls when the Player starts and stops, including at loop boundaries.
+ * The Player's own loop points still refer to positions in the audio buffer.
+ *
  * @example
  * const player = new Tone.Player("https://tonejs.github.io/audio/berklee/gong_1.mp3").toDestination();
  * // play as soon as the buffer is loaded
  * player.autostart = true;
+ * @example
+ * // Schedule a sample at the start of each two-measure Transport loop.
+ * // Run this in response to a user gesture.
+ * await Tone.start();
+ * const player = new Tone.Player("https://tonejs.github.io/audio/berklee/gong_1.mp3").toDestination();
+ * await Tone.loaded();
+ * const transport = Tone.getTransport();
+ * transport.setLoopPoints(0, "2m");
+ * transport.loop = true;
+ * player.sync().start(0);
+ * transport.start();
  * @category Source
  */
 export class Player extends Source<PlayerOptions> {
