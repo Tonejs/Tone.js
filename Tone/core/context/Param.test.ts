@@ -91,6 +91,62 @@ describe("Param", () => {
 			matchesOutputCurve(param, testBuffer);
 		});
 
+		it("correctly handles setTargetAtTime followed by another setTargetAtTime", async () => {
+			let param;
+			const testBuffer = await Offline(
+				(context) => {
+					const source = context.createConstantSource();
+					source.connect(context.rawContext.destination);
+					source.start(0);
+					param = new Param({
+						context,
+						param: source.offset,
+						value: 0,
+					});
+					param.setTargetAtTime(1, 0.1, 0.5);
+					param.setTargetAtTime(0, 0.3, 0.1);
+					// still approaching the first target
+					expect(param.getValueAtTime(0.2)).to.be.closeTo(
+						1 - Math.exp(-0.2),
+						0.001
+					);
+					// the second approach starts from where the first one got to
+					const startValue = 1 - Math.exp(-0.4);
+					expect(param.getValueAtTime(0.4)).to.be.closeTo(
+						startValue * Math.exp(-1),
+						0.001
+					);
+				},
+				1,
+				1,
+				sampleRate
+			);
+			matchesOutputCurve(param, testBuffer);
+		});
+
+		it("correctly handles a ramp after two setTargetAtTime calls", async () => {
+			let param;
+			const testBuffer = await Offline(
+				(context) => {
+					const source = context.createConstantSource();
+					source.connect(context.rawContext.destination);
+					source.start(0);
+					param = new Param({
+						context,
+						param: source.offset,
+						value: 0,
+					});
+					param.setTargetAtTime(1, 0.1, 0.5);
+					param.setTargetAtTime(0, 0.3, 0.1);
+					param.linearRampToValueAtTime(1, 0.6);
+				},
+				1,
+				1,
+				sampleRate
+			);
+			matchesOutputCurve(param, testBuffer);
+		});
+
 		it("schedules a value curve", async () => {
 			let param;
 			const testBuffer = await Offline(
