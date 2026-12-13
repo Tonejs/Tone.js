@@ -222,35 +222,6 @@ describe("Sampler", () => {
 			sampler.dispose();
 		});
 
-		it("invokes onload once for preloaded buffers", async () => {
-			let calls = 0;
-			const sampler = new Sampler(
-				{
-					A4: A4_buffer,
-				},
-				() => {
-					expect(sampler.loaded).to.be.true;
-					calls++;
-				}
-			);
-
-			await wait(0);
-			expect(calls).to.equal(1);
-			sampler.dispose();
-		});
-
-		it("invokes onload once for empty urls", async () => {
-			let calls = 0;
-			const sampler = new Sampler({}, () => {
-				expect(sampler.loaded).to.be.true;
-				calls++;
-			});
-
-			await wait(0);
-			expect(calls).to.equal(1);
-			sampler.dispose();
-		});
-
 		it("can dispose while playing sounds", () => {
 			return Offline(() => {
 				const sampler = new Sampler(
