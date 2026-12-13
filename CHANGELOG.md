@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.79](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.80](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,7 @@
 
 ### Bug Fixes
 
+- finish loading mixed sample sources ([#1551](https://github.com/Tonejs/Tone.js/pull/1551)) (`6359d4a`)
 - use the smoothing passed to FFT ([#1550](https://github.com/Tonejs/Tone.js/pull/1550)) (`885db1d`)
 - **PatternGenerator:** play both values in alternateUp and alternateDown ([#1546](https://github.com/Tonejs/Tone.js/pull/1546)) (`8d6e28a`)
 - **recorder:** resolve start promise when resuming ([#1532](https://github.com/Tonejs/Tone.js/pull/1532)) (`6869419`)
