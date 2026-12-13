@@ -92,6 +92,10 @@ export class ToneAudioBuffers extends Tone {
 				options.onerror
 			);
 		});
+		// An empty buffer map has no entries to invoke the callback.
+		if (Object.keys(options.urls).length === 0) {
+			Promise.resolve().then(options.onload);
+		}
 	}
 
 	static getDefaults(): ToneAudioBuffersOptions {

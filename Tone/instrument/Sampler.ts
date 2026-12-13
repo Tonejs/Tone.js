@@ -194,11 +194,6 @@ export class Sampler extends Instrument<SamplerOptions> {
 		this._loop = options.loop;
 		this._loopStart = options.loopStart;
 		this._loopEnd = options.loopEnd;
-
-		// An empty sample map has no buffer to invoke the callback.
-		if (Object.keys(urlMap).length === 0) {
-			Promise.resolve().then(options.onload);
-		}
 	}
 
 	static getDefaults(): SamplerOptions {

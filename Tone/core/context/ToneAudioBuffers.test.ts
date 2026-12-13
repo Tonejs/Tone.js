@@ -1,5 +1,6 @@
 import { expect } from "chai";
 
+import { wait } from "../../../test/helper/Wait.js";
 import { ToneAudioBuffer } from "./ToneAudioBuffer.js";
 import { ToneAudioBuffers } from "./ToneAudioBuffers.js";
 
@@ -128,6 +129,18 @@ describe("ToneAudioBuffers", () => {
 		expect(calls).to.equal(1);
 		buffers.dispose();
 		pending.dispose();
+	});
+
+	it("invokes onload once for an empty buffer map", async () => {
+		let calls = 0;
+		const buffers = new ToneAudioBuffers({}, () => {
+			expect(buffers.loaded).to.be.true;
+			calls++;
+		});
+
+		await wait(0);
+		expect(calls).to.equal(1);
+		buffers.dispose();
 	});
 
 	it("keeps the base URL for files added after a data URL", async () => {
