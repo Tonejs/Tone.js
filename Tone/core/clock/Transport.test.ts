@@ -251,6 +251,26 @@ describe("Transport", () => {
 			}, 0.7);
 		});
 
+		it("continues invoking scheduled callbacks when a bpm ramp restarts at its end time", async () => {
+			let count = 0;
+			await Offline((context) => {
+				const transport = new TransportInstance({ context });
+				transport.bpm.setValueAtTime(60, 0);
+				transport.bpm.linearRampToValueAtTime(120, 2);
+				transport.bpm.setValueAtTime(60, 2);
+				transport.bpm.linearRampToValueAtTime(120, 4);
+				transport.scheduleRepeat(
+					() => {
+						count++;
+					},
+					"16n",
+					0
+				);
+				transport.start(0);
+			}, 3.5);
+			expect(count).to.equal(21);
+		});
+
 		it("can set the current position in seconds", () => {
 			return Offline((context) => {
 				const transport = new TransportInstance({ context });

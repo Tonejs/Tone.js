@@ -225,8 +225,8 @@ export class TickParam<
 			after.type === "linearRampToValueAtTime" &&
 			before.value !== after.value
 		) {
-			const val0 = this._fromType(this.getValueAtTime(before.time));
-			const val1 = this._fromType(this.getValueAtTime(after.time));
+			const val0 = before.value;
+			const val1 = after.value;
 			const delta = (val1 - val0) / (after.time - before.time);
 			const k = Math.sqrt(
 				Math.pow(val0, 2) - 2 * delta * (before.ticks - tick)
