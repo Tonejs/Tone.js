@@ -177,6 +177,15 @@ describe("TickSignal", () => {
 		tickSignal.dispose();
 	});
 
+	it("falls back to defaultValue when all scheduled events are cancelled", () => {
+		const tickSignal = new TickSignal(4);
+		tickSignal.setValueAtTime(10, 0);
+		tickSignal.cancelScheduledValues(0);
+		expect(tickSignal.getTicksAtTime(2)).to.be.closeTo(2, 0.01);
+		expect(tickSignal.getTimeOfTick(2)).to.be.closeTo(2, 0.01);
+		tickSignal.dispose();
+	});
+
 	it("computes the time of a given tick when multiple setValueAtTime are scheduled", () => {
 		const tickSignal = new TickSignal(1);
 		tickSignal.setValueAtTime(0.5, 1);
