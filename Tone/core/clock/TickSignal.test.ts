@@ -177,6 +177,15 @@ describe("TickSignal", () => {
 		tickSignal.dispose();
 	});
 
+	it("falls back to defaultValue when all scheduled events are cancelled", () => {
+		const tickSignal = new TickSignal(4);
+		tickSignal.setValueAtTime(10, 0);
+		tickSignal.cancelScheduledValues(0);
+		expect(tickSignal.getTicksAtTime(2)).to.be.closeTo(2, 0.01);
+		expect(tickSignal.getTimeOfTick(2)).to.be.closeTo(2, 0.01);
+		tickSignal.dispose();
+	});
+
 	it("computes the time of a given tick when multiple setValueAtTime are scheduled", () => {
 		const tickSignal = new TickSignal(1);
 		tickSignal.setValueAtTime(0.5, 1);
@@ -208,6 +217,47 @@ describe("TickSignal", () => {
 		expect(tickSignal.getTimeOfTick(1)).to.be.closeTo(0.75, 0.1);
 		expect(tickSignal.getTimeOfTick(2)).to.be.closeTo(1.25, 0.1);
 		expect(tickSignal.getTimeOfTick(3)).to.equal(Infinity);
+		tickSignal.dispose();
+	});
+
+	it("computes the time of a given tick when setValueAtTime restarts at the end of a linear ramp", () => {
+		const ppq = 192;
+		const tickSignal = new TickSignal({
+			multiplier: ppq,
+			units: "bpm",
+			value: 60,
+		});
+		tickSignal.setValueAtTime(60, 0);
+		tickSignal.linearRampToValueAtTime(120, 2);
+		tickSignal.setValueAtTime(60, 2);
+		tickSignal.linearRampToValueAtTime(120, 4);
+
+		expect(tickSignal.getTicksAtTime(1)).to.be.closeTo(1.25 * ppq, 0.01);
+		expect(tickSignal.getTicksAtTime(2)).to.be.closeTo(3 * ppq, 0.01);
+		expect(tickSignal.getTicksAtTime(3)).to.be.closeTo(4.25 * ppq, 0.01);
+		expect(tickSignal.getTicksAtTime(4)).to.be.closeTo(6 * ppq, 0.01);
+
+		expect(tickSignal.getTimeOfTick(1.25 * ppq)).to.be.closeTo(1, 0.001);
+		expect(tickSignal.getTimeOfTick(3 * ppq)).to.be.closeTo(2, 0.001);
+		expect(tickSignal.getTimeOfTick(4.25 * ppq)).to.be.closeTo(3, 0.001);
+		expect(tickSignal.getTimeOfTick(6 * ppq)).to.be.closeTo(4, 0.001);
+		tickSignal.dispose();
+	});
+
+	it("computes the time of a given tick when setValueAtTime changes to a new value at the end of a linear ramp", () => {
+		const ppq = 192;
+		const tickSignal = new TickSignal({
+			multiplier: ppq,
+			units: "bpm",
+			value: 60,
+		});
+		tickSignal.setValueAtTime(60, 0);
+		tickSignal.linearRampToValueAtTime(120, 2);
+		tickSignal.setValueAtTime(90, 2);
+
+		expect(tickSignal.getTimeOfTick(1.25 * ppq)).to.be.closeTo(1, 0.001);
+		expect(tickSignal.getTimeOfTick(3 * ppq)).to.be.closeTo(2, 0.001);
+		expect(tickSignal.getTimeOfTick(4.5 * ppq)).to.be.closeTo(3, 0.001);
 		tickSignal.dispose();
 	});
 
