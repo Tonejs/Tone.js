@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.81](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.82](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,7 @@
 
 ### Bug Fixes
 
+- **Param:** evaluate chained setTargetAtTime curves in getValueAtTime ([#1559](https://github.com/Tonejs/Tone.js/pull/1559)) (`71b058f`)
 - linearRampToValue when time is the same on TickSignal ([#1561](https://github.com/Tonejs/Tone.js/pull/1561)) (`f99515b`)
 - finish loading mixed sample sources ([#1551](https://github.com/Tonejs/Tone.js/pull/1551)) (`6359d4a`)
 - use the smoothing passed to FFT ([#1550](https://github.com/Tonejs/Tone.js/pull/1550)) (`885db1d`)
