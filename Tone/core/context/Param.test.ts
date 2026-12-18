@@ -1,13 +1,12 @@
 import { expect } from "chai";
 
 import { BasicTests, testAudioContext } from "../../../test/helper/Basic.js";
-import { Plot } from "../../../test/helper/compare/index.js";
 import { atTime, Offline } from "../../../test/helper/Offline.js";
 import { Signal } from "../../signal/Signal.js";
 import { getContext } from "../Global.js";
 import { UnitName } from "../type/Units.js";
 import { Gain } from "./Gain.js";
-import { Param } from "./Param.js";
+import { Param, ParamOptions } from "./Param.js";
 import { connect } from "./ToneAudioNode.js";
 
 const audioContext = getContext();
@@ -53,23 +52,19 @@ describe("Param", () => {
 	});
 
 	context("Scheduling Curves", () => {
-		const sampleRate = 11025;
-		function matchesOutputCurve(param, outBuffer): void {
-			outBuffer.toArray()[0].forEach((sample, index) => {
-				try {
-					expect(
-						param.getValueAtTime(index / sampleRate)
-					).to.be.closeTo(sample, 0.1);
-				} catch (e) {
-					throw e;
-				}
-			});
-		}
+		/**
+		 * Compare Tone.js getValueAtTime with the actual
+		 * output of a scheduled signal.
+		 */
+		async function matchesOutputCurve(
+			callback: (param: Param) => void,
+			duration = 1,
+			options?: Partial<ParamOptions<"number">>
+		): Promise<void> {
+			let param!: Param;
+			const sampleRate = 11025;
 
-		it("correctly handles setTargetAtTime followed by a ramp", async () => {
-			let param;
-			// this fails on FF
-			const testBuffer = await Offline(
+			const outBuffer = await Offline(
 				(context) => {
 					const source = context.createConstantSource();
 					source.connect(context.rawContext.destination);
@@ -77,33 +72,82 @@ describe("Param", () => {
 					param = new Param({
 						context,
 						param: source.offset,
+						...options,
 					});
-					param.setTargetAtTime(2, 0.5, 0.1);
-					expect(param.getValueAtTime(0.6)).to.be.closeTo(1.6, 0.1);
-					param.linearRampToValueAtTime(0.5, 0.7);
-					expect(param.getValueAtTime(0.6)).to.be.closeTo(0.75, 0.1);
+					callback(param);
 				},
-				1.5,
+				duration,
 				1,
 				sampleRate
 			);
-			document.body.appendChild(await Plot.signal(testBuffer));
-			matchesOutputCurve(param, testBuffer);
-		});
+			outBuffer.toArray()[0].forEach((sample, index) => {
+				expect(param.getValueAtTime(index / sampleRate)).to.be.closeTo(
+					sample,
+					0.1
+				);
+			});
+		}
 
-		it("schedules a value curve", async () => {
-			let param;
-			const testBuffer = await Offline(
-				(context) => {
-					const source = context.createConstantSource();
-					source.connect(context.rawContext.destination);
-					source.start(0);
-					param = new Param({
-						context,
-						param: source.offset,
-						units: "number",
-						value: 0,
-					});
+		it("correctly handles setTargetAtTime followed by a ramp", () =>
+			// this fails on FF
+			matchesOutputCurve((param) => {
+				param.setTargetAtTime(2, 0.5, 0.1);
+				expect(param.getValueAtTime(0.6)).to.be.closeTo(1.6, 0.1);
+				param.linearRampToValueAtTime(0.5, 0.7);
+				expect(param.getValueAtTime(0.6)).to.be.closeTo(0.75, 0.1);
+			}, 1.5));
+
+		it("correctly handles setTargetAtTime followed by another setTargetAtTime", () =>
+			matchesOutputCurve(
+				(param) => {
+					param.setTargetAtTime(1, 0.1, 0.5);
+					param.setTargetAtTime(0, 0.3, 0.1);
+					// still approaching the first target
+					expect(param.getValueAtTime(0.2)).to.be.closeTo(
+						1 - Math.exp(-0.2),
+						0.001
+					);
+					// the second approach starts from where the first one got to
+					const startValue = 1 - Math.exp(-0.4);
+					expect(param.getValueAtTime(0.4)).to.be.closeTo(
+						startValue * Math.exp(-1),
+						0.001
+					);
+				},
+				1,
+				{ value: 0 }
+			));
+
+		it("correctly handles setTargetAtTime calls scheduled at the same time", () =>
+			matchesOutputCurve(
+				(param) => {
+					param.setTargetAtTime(1, 0.1, 0.5);
+					param.setTargetAtTime(2, 0.3, 0.1);
+					param.setTargetAtTime(0, 0.3, 0.2);
+					const startValue = 1 - Math.exp(-0.4);
+					expect(param.getValueAtTime(0.5)).to.be.closeTo(
+						startValue * Math.exp(-1),
+						0.001
+					);
+				},
+				1,
+				{ value: 0 }
+			));
+
+		it("correctly handles a ramp after two setTargetAtTime calls", () =>
+			matchesOutputCurve(
+				(param) => {
+					param.setTargetAtTime(1, 0.1, 0.5);
+					param.setTargetAtTime(0, 0.3, 0.1);
+					param.linearRampToValueAtTime(1, 0.6);
+				},
+				1,
+				{ value: 0 }
+			));
+
+		it("schedules a value curve", () =>
+			matchesOutputCurve(
+				(param) => {
 					param.setValueCurveAtTime(
 						[0, 0.5, 0, 1, 1.5],
 						0.1,
@@ -116,24 +160,12 @@ describe("Param", () => {
 					);
 				},
 				1,
-				1,
-				sampleRate
-			);
-			matchesOutputCurve(param, testBuffer);
-		});
+				{ units: "number", value: 0 }
+			));
 
-		it("a mixture of scheduling curves", async () => {
-			let param;
-			const testBuffer = await Offline(
-				(context) => {
-					const source = context.createConstantSource();
-					source.connect(context.rawContext.destination);
-					source.start(0);
-					param = new Param({
-						context,
-						param: source.offset,
-						value: 0.1,
-					});
+		it("a mixture of scheduling curves", () =>
+			matchesOutputCurve(
+				(param) => {
 					param.setValueAtTime(0, 0);
 					param.setValueAtTime(1, 0.1);
 					param.linearRampToValueAtTime(3, 0.2);
@@ -150,24 +182,12 @@ describe("Param", () => {
 					param.linearRampToValueAtTime(1, 1.3);
 				},
 				1.5,
-				1,
-				sampleRate
-			);
-			matchesOutputCurve(param, testBuffer);
-		});
+				{ value: 0.1 }
+			));
 
-		it.skip("can cancel and hold", async () => {
-			let param;
-			const testBuffer = await Offline(
-				(context) => {
-					const source = context.createConstantSource();
-					source.connect(context.rawContext.destination);
-					source.start(0);
-					param = new Param({
-						context,
-						param: source.offset,
-						value: 0.1,
-					});
+		it("can cancel and hold", () =>
+			matchesOutputCurve(
+				(param) => {
 					param.setValueAtTime(0, 0);
 					param.setValueAtTime(1, 0.2);
 					param.cancelAndHoldAtTime(0.1);
@@ -177,13 +197,13 @@ describe("Param", () => {
 					param.exponentialRampToValueAtTime(0, 0.4);
 					param.cancelAndHoldAtTime(0.25);
 					expect(param.getValueAtTime(0.25)).to.be.closeTo(
-						0.033,
+						0.01,
 						0.001
 					);
 					param.setTargetAtTime(1, 0.3, 0.1);
 					param.cancelAndHoldAtTime(0.4);
 					expect(param.getValueAtTime(0.4)).to.be.closeTo(
-						0.644,
+						0.636,
 						0.001
 					);
 					param.setValueAtTime(0, 0.45);
@@ -192,11 +212,8 @@ describe("Param", () => {
 					expect(param.getValueAtTime(0.45)).to.be.closeTo(0, 0.001);
 				},
 				0.5,
-				1,
-				sampleRate
-			);
-			matchesOutputCurve(param, testBuffer);
-		});
+				{ value: 0.1 }
+			));
 	});
 
 	context("Units", () => {
@@ -711,7 +728,6 @@ describe("Param", () => {
 							0.021,
 							1
 						);
-						// document.body.appendChild(await Plot.signal(testBuffer));
 						expect(testBuffer.getValueAtTime(0)).to.be.closeTo(
 							1,
 							0.01

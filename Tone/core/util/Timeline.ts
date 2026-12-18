@@ -262,14 +262,14 @@ export class Timeline<GenericEvent extends TimelineEvent> extends Tone {
 		for (let i = index; i < this._timeline.length; i++) {
 			if (this._timeline[i] === event) {
 				return i;
-			} else if (this._timeline[i].time !== event.time) {
+			} else if (!EQ(this._timeline[i].time, event.time)) {
 				break;
 			}
 		}
 		for (let j = index - 1; j >= 0; j--) {
 			if (this._timeline[j] === event) {
 				return j;
-			} else if (this._timeline[j].time !== event.time) {
+			} else if (!EQ(this._timeline[j].time, event.time)) {
 				break;
 			}
 		}
