@@ -294,32 +294,16 @@ export class Param<TypeName extends UnitName = "number">
 		const after = this._events.getAfter(computedTime);
 		const before = this._events.get(computedTime);
 		let value = this._initialValue;
-		// if it was set by
 		if (before === null) {
 			value = this._initialValue;
 		} else if (
-			before.type === "setTargetAtTime" &&
-			(after === null ||
-				after.type === "setValueAtTime" ||
-				after.type === "setTargetAtTime")
+			after?.type === "linearRampToValueAtTime" ||
+			after?.type === "exponentialRampToValueAtTime"
 		) {
-			value = this._exponentialApproach(
-				before.time,
-				this._getSetTargetStartValue(before),
-				before.value,
-				before.constant,
-				computedTime
-			);
-		} else if (after === null) {
-			value = before.value;
-		} else if (
-			after.type === "linearRampToValueAtTime" ||
-			after.type === "exponentialRampToValueAtTime"
-		) {
-			let beforeValue = before.value;
-			if (before.type === "setTargetAtTime") {
-				beforeValue = this._getSetTargetStartValue(before);
-			}
+			const beforeValue =
+				before.type === "setTargetAtTime"
+					? this._getSetTargetStartValue(before)
+					: before.value;
 			if (after.type === "linearRampToValueAtTime") {
 				value = this._linearInterpolate(
 					before.time,
@@ -337,6 +321,14 @@ export class Param<TypeName extends UnitName = "number">
 					computedTime
 				);
 			}
+		} else if (before.type === "setTargetAtTime") {
+			value = this._exponentialApproach(
+				before.time,
+				this._getSetTargetStartValue(before),
+				before.value,
+				before.constant,
+				computedTime
+			);
 		} else {
 			value = before.value;
 		}
@@ -675,15 +667,17 @@ export class Param<TypeName extends UnitName = "number">
 	}
 
 	/**
-	 * The value that a setTargetAtTime event starts approaching from. That is the value
-	 * the automation reached by the event's start time, which, when the previous event
-	 * is also a setTargetAtTime, is a point along that event's curve and not its target value.
+	 * The value that a setTargetAtTime event starts approaching from.
 	 */
 	private _getSetTargetStartValue(event: AutomationEvent): number {
-		const previous = this._events.getBefore(event.time);
+		const previous = this._events.previousEvent(event);
 		if (previous === null) {
 			return this._initialValue;
-		} else if (previous.type === "setTargetAtTime") {
+		}
+
+		// when the previous event is also a setTargetAtTime, the start value
+		// is a point along that event's curve and not its target value.
+		if (previous.type === "setTargetAtTime") {
 			return this._exponentialApproach(
 				previous.time,
 				this._getSetTargetStartValue(previous),
@@ -691,9 +685,9 @@ export class Param<TypeName extends UnitName = "number">
 				previous.constant,
 				event.time
 			);
-		} else {
-			return previous.value;
 		}
+
+		return previous.value;
 	}
 
 	// Calculates the the value along the curve produced by linearRampToValueAtTime

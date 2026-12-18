@@ -1,7 +1,6 @@
 import { expect } from "chai";
 
 import { BasicTests, testAudioContext } from "../../../test/helper/Basic.js";
-import { Plot } from "../../../test/helper/compare/index.js";
 import { atTime, Offline } from "../../../test/helper/Offline.js";
 import { Signal } from "../../signal/Signal.js";
 import { getContext } from "../Global.js";
@@ -87,7 +86,6 @@ describe("Param", () => {
 				1,
 				sampleRate
 			);
-			document.body.appendChild(await Plot.signal(testBuffer));
 			matchesOutputCurve(param, testBuffer);
 		});
 
@@ -113,6 +111,34 @@ describe("Param", () => {
 					// the second approach starts from where the first one got to
 					const startValue = 1 - Math.exp(-0.4);
 					expect(param.getValueAtTime(0.4)).to.be.closeTo(
+						startValue * Math.exp(-1),
+						0.001
+					);
+				},
+				1,
+				1,
+				sampleRate
+			);
+			matchesOutputCurve(param, testBuffer);
+		});
+
+		it("correctly handles setTargetAtTime calls scheduled at the same time", async () => {
+			let param;
+			const testBuffer = await Offline(
+				(context) => {
+					const source = context.createConstantSource();
+					source.connect(context.rawContext.destination);
+					source.start(0);
+					param = new Param({
+						context,
+						param: source.offset,
+						value: 0,
+					});
+					param.setTargetAtTime(1, 0.1, 0.5);
+					param.setTargetAtTime(2, 0.3, 0.1);
+					param.setTargetAtTime(0, 0.3, 0.2);
+					const startValue = 1 - Math.exp(-0.4);
+					expect(param.getValueAtTime(0.5)).to.be.closeTo(
 						startValue * Math.exp(-1),
 						0.001
 					);
@@ -767,7 +793,6 @@ describe("Param", () => {
 							0.021,
 							1
 						);
-						// document.body.appendChild(await Plot.signal(testBuffer));
 						expect(testBuffer.getValueAtTime(0)).to.be.closeTo(
 							1,
 							0.01
