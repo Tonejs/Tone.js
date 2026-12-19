@@ -1,7 +1,7 @@
 import { Tone } from "../Tone.js";
 import { isUndef } from "./TypeCheck.js";
 
-export interface EmitterEventObject {
+interface EmitterEventObject {
 	[event: string]: Array<(...args: any[]) => void>;
 }
 
