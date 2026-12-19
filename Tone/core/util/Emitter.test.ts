@@ -94,9 +94,8 @@ describe("Emitter", () => {
 		let count = 0;
 		emitter.once("something", () => {
 			count++;
-			if (count < 3) {
-				emitter.emit("something");
-			}
+			// should have no effect
+			emitter.emit("something");
 		});
 		emitter.emit("something");
 		expect(count).to.equal(1);
