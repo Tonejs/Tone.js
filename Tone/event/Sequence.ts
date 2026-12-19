@@ -1,4 +1,5 @@
 import { TicksClass } from "../core/type/Ticks.js";
+import { TransportTimeClass } from "../core/type/TransportTime.js";
 import {
 	NormalRange,
 	Positive,
@@ -8,6 +9,7 @@ import {
 	TransportTime,
 } from "../core/type/Units.js";
 import { omitFromObject, optionsFromArguments } from "../core/util/Defaults.js";
+import { BasicPlaybackState } from "../core/util/StateTimeline.js";
 import { isArray, isString } from "../core/util/TypeCheck.js";
 import { Part } from "./Part.js";
 import { ToneEvent, ToneEventCallback, ToneEventOptions } from "./ToneEvent.js";
@@ -149,6 +151,22 @@ export class Sequence<ValueType = any> extends ToneEvent<ValueType> {
 	stop(time?: TransportTime): this {
 		this._part.stop(time);
 		return this;
+	}
+
+	/**
+	 * Cancel scheduled state change events: i.e. "start" and "stop".
+	 * @param time The time after which to cancel the scheduled events.
+	 */
+	cancel(time?: TransportTime | TransportTimeClass): this {
+		this._part.cancel(time);
+		return this;
+	}
+
+	/**
+	 * Returns the playback state of the sequence, either "started" or "stopped".
+	 */
+	get state(): BasicPlaybackState {
+		return this._part.state;
 	}
 
 	/**

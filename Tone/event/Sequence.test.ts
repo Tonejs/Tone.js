@@ -190,6 +190,37 @@ describe("Sequence", () => {
 			expect(invoked).to.equal(6);
 		});
 
+		it("reports its playback state", async () => {
+			await Offline(({ transport }) => {
+				const seq = new Sequence(noOp, [0, 1]);
+				expect(seq.state).to.equal("stopped");
+				seq.start(0);
+				transport.start(0);
+				expect(seq.state).to.equal("started");
+				seq.stop(0);
+				expect(seq.state).to.equal("stopped");
+				seq.dispose();
+			});
+		});
+
+		it("can cancel a scheduled stop", async () => {
+			const values: number[] = [];
+			await Offline(({ transport }) => {
+				const seq = new Sequence(
+					(_, value) => {
+						values.push(value);
+					},
+					[0, 1, 2],
+					0.1
+				);
+				seq.loop = false;
+				seq.start(0).stop(0.15);
+				seq.cancel(0.15);
+				transport.start(0);
+			}, 0.5);
+			expect(values).to.deep.equal([0, 1, 2]);
+		});
+
 		it("passes in the scheduled time to the callback", async () => {
 			let invoked = false;
 			await Offline(({ transport }) => {
