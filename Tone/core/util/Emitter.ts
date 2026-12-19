@@ -46,10 +46,12 @@ export class Emitter<EventType extends string = string> extends Tone {
 	 */
 	once(event: EventType, callback: (...args: any[]) => void): this {
 		const boundCallback = (...args: any[]) => {
+			// remove the event before invoking the callback, so that
+			// re-emitting the event from inside the callback (or the
+			// callback throwing) cannot invoke it a second time
+			this.off(event, boundCallback);
 			// invoke the callback
 			callback(...args);
-			// remove the event
-			this.off(event, boundCallback);
 		};
 		this.on(event, boundCallback);
 		return this;
