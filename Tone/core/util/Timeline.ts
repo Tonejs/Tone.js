@@ -439,24 +439,25 @@ export class Timeline<GenericEvent extends TimelineEvent> extends Tone {
 	 * @param  callback The callback to invoke with every item
 	 */
 	forEachAtTime(time: number, callback: (event: GenericEvent) => void): this {
-		// iterate over the items in reverse so that removing an item doesn't break things
 		const upperBound = this._search(time);
 		if (upperBound !== -1 && EQ(this._timeline[upperBound].time, time)) {
 			let lowerBound = upperBound;
-			for (let i = upperBound; i >= 0; i--) {
-				if (EQ(this._timeline[i].time, time)) {
-					lowerBound = i;
-				} else {
-					break;
-				}
+			while (
+				lowerBound > 0 &&
+				EQ(this._timeline[lowerBound - 1].time, time)
+			) {
+				lowerBound--;
 			}
-			this._iterate(
-				(event) => {
-					callback(event);
-				},
-				lowerBound,
-				upperBound
-			);
+			// Only simultaneous events need a snapshot if a callback edits the timeline.
+			if (lowerBound === upperBound) {
+				callback(this._timeline[upperBound]);
+			} else {
+				this._iterate(
+					(event) => callback(event),
+					lowerBound,
+					upperBound
+				);
+			}
 		}
 		return this;
 	}

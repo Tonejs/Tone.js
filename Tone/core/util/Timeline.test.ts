@@ -544,6 +544,39 @@ describe("Timeline", () => {
 			sched.dispose();
 		});
 
+		it("does not visit a replacement scheduled by the only callback", () => {
+			const sched = new Timeline();
+			const event = { time: 1 };
+			const replacement = { time: 1 };
+			sched.add(event);
+			const visited: object[] = [];
+			sched.forEachAtTime(1, (current) => {
+				visited.push(current);
+				sched.remove(current);
+				sched.add(replacement);
+			});
+			expect(visited).to.have.length(1);
+			expect(visited[0]).to.equal(event);
+			expect(sched.get(1)).to.equal(replacement);
+			sched.dispose();
+		});
+
+		it("keeps a snapshot when a callback removes a simultaneous event", () => {
+			const sched = new Timeline();
+			const first = { time: 1 };
+			const second = { time: 1 };
+			sched.add(first).add(second);
+			const visited: object[] = [];
+			sched.forEachAtTime(1, (current) => {
+				visited.push(current);
+				sched.remove(second);
+			});
+			expect(visited).to.have.length(2);
+			expect(visited[0]).to.equal(first);
+			expect(visited[1]).to.equal(second);
+			sched.dispose();
+		});
+
 		it("can remove items during iterations", () => {
 			const sched = new Timeline();
 			for (let i = 0; i < 1000; i++) {
