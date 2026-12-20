@@ -1135,6 +1135,19 @@ describe("Transport", () => {
 			}, 0.7);
 			expect(loops).to.equal(5);
 		});
+
+		it("emits the 'cancel' event with the cancel time in seconds", async () => {
+			const times: number[] = [];
+			await Offline((context) => {
+				const transport = new TransportInstance({ context });
+				transport.on("cancel", (after) => {
+					times.push(after);
+				});
+				transport.cancel();
+				transport.cancel("4n");
+			}, 0.1);
+			expect(times).to.deep.equal([0, 0.5]);
+		});
 	});
 
 	context("swing", () => {

@@ -12,7 +12,7 @@ import { Decibels, Seconds, Time } from "../core/type/Units.js";
 import { assert, assertContextRunning } from "../core/util/Debug.js";
 import { defaultArg } from "../core/util/Defaults.js";
 import { noOp, readOnly } from "../core/util/Interface.js";
-import { GT } from "../core/util/Math.js";
+import { GT, GTE } from "../core/util/Math.js";
 import {
 	BasicPlaybackState,
 	StateTimeline,
@@ -97,13 +97,14 @@ export abstract class Source<
 	/**
 	 * Keep track of all of the scheduled event ids
 	 */
-	private _scheduled: number[] = [];
+	private _scheduled: { id: number; time: Seconds }[] = [];
 
 	/**
 	 * Placeholder functions for syncing/unsyncing to transport
 	 */
 	private _syncedStart: (time: Seconds, offset: Seconds) => void = noOp;
 	private _syncedStop: (time: Seconds) => void = noOp;
+	private _syncedCancel: (after: Seconds) => void = noOp;
 
 	constructor(options: SourceOptions) {
 		super(options);
@@ -243,7 +244,7 @@ export abstract class Source<
 				const sched = this.context.transport.schedule((t) => {
 					this._start(t, offset, duration);
 				}, computedTime);
-				this._scheduled.push(sched);
+				this._scheduled.push({ id: sched, time: computedTime });
 
 				// if the transport is already started
 				// and the time is greater than where the transport is
@@ -292,7 +293,7 @@ export abstract class Source<
 					this._stop.bind(this),
 					computedTime
 				);
-				this._scheduled.push(sched);
+				this._scheduled.push({ id: sched, time: computedTime });
 			}
 			this._state.cancel(computedTime);
 			this._state.setStateAtTime("stopped", computedTime);
@@ -371,11 +372,34 @@ export abstract class Source<
 					this._stop(time);
 				}
 			};
+			this._syncedCancel = (after) => {
+				const transport = this.context.transport;
+				const wasStarted =
+					transport.state === "started" &&
+					this._state.getValueAtTime(transport.seconds) === "started";
+				// the transport rounds event times down to whole ticks, so its cancel()
+				// can miss an event at or just after `after`. clear by exact time instead.
+				this._scheduled = this._scheduled.filter(({ id, time }) => {
+					if (GTE(time, after)) {
+						transport.clear(id);
+						return false;
+					}
+					return true;
+				});
+				this._state.cancel(after);
+				if (
+					wasStarted &&
+					this._state.getValueAtTime(transport.seconds) !== "started"
+				) {
+					this._stop(this.now());
+				}
+			};
 			this.context.transport.on("start", this._syncedStart);
 			this.context.transport.on("loopStart", this._syncedStart);
 			this.context.transport.on("stop", this._syncedStop);
 			this.context.transport.on("pause", this._syncedStop);
 			this.context.transport.on("loopEnd", this._syncedStop);
+			this.context.transport.on("cancel", this._syncedCancel);
 		}
 		return this;
 	}
@@ -391,10 +415,11 @@ export abstract class Source<
 			this.context.transport.off("loopEnd", this._syncedStop);
 			this.context.transport.off("start", this._syncedStart);
 			this.context.transport.off("loopStart", this._syncedStart);
+			this.context.transport.off("cancel", this._syncedCancel);
 		}
 		this._synced = false;
 		// clear all of the scheduled ids
-		this._scheduled.forEach((id) => this.context.transport.clear(id));
+		this._scheduled.forEach(({ id }) => this.context.transport.clear(id));
 		this._scheduled = [];
 		this._state.cancel(0);
 		// stop it also
