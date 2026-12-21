@@ -10,7 +10,7 @@ import {
 } from "../core/type/Units.js";
 import { omitFromObject, optionsFromArguments } from "../core/util/Defaults.js";
 import { BasicPlaybackState } from "../core/util/StateTimeline.js";
-import { isArray, isString } from "../core/util/TypeCheck.js";
+import { isArray } from "../core/util/TypeCheck.js";
 import { Part } from "./Part.js";
 import { ToneEvent, ToneEventCallback, ToneEventOptions } from "./ToneEvent.js";
 
@@ -64,6 +64,11 @@ export class Sequence<ValueType = any> extends ToneEvent<ValueType> {
 	 * The proxied array
 	 */
 	private _eventsArray: SequenceEventDescription<ValueType> = [];
+
+	/**
+	 * Reuse the same proxy when a subsequence is read or moved.
+	 */
+	private readonly _proxies = new WeakMap<any[], any[]>();
 
 	/**
 	 * @param  callback  The callback to invoke with every note
@@ -182,30 +187,41 @@ export class Sequence<ValueType = any> extends ToneEvent<ValueType> {
 	 * Create a sequence proxy which can be monitored to create subsequences
 	 */
 	private _createSequence(array: any[]): any[] {
-		return new Proxy(array, {
+		const existing = this._proxies.get(array);
+		if (existing) {
+			return existing;
+		}
+
+		const proxy = new Proxy(array, {
 			get: (target: any[], property: PropertyKey): any => {
-				// property is index in this case
-				return target[property];
+				const value = target[property];
+				if (!isArray(value)) {
+					return value;
+				}
+				// A proxy must return the original value of a frozen index.
+				const descriptor = Reflect.getOwnPropertyDescriptor(
+					target,
+					property
+				);
+				return descriptor?.writable || descriptor?.configurable
+					? this._createSequence(value)
+					: value;
 			},
 			set: (
 				target: any[],
 				property: PropertyKey,
 				value: any
 			): boolean => {
-				if (isString(property) && isFinite(parseInt(property, 10))) {
-					if (isArray(value)) {
-						target[property] = this._createSequence(value);
-					} else {
-						target[property] = value;
-					}
-				} else {
-					target[property] = value;
-				}
+				target[property] = value;
 				this._eventsUpdated();
 				// return true to accept the changes
 				return true;
 			},
 		});
+		this._proxies.set(array, proxy);
+		// Array methods such as shift can write a proxy back into the sequence.
+		this._proxies.set(proxy, proxy);
+		return proxy;
 	}
 
 	/**

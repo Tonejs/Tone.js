@@ -150,6 +150,28 @@ describe("Sequence", () => {
 			});
 		});
 
+		it("can read a subsequence in a frozen events array", async () => {
+			await Offline(() => {
+				const events = [[0, 1]];
+				Object.freeze(events);
+				const seq = new Sequence(noOp, events);
+				expect(seq.events[0]).to.equal(events[0]);
+				seq.dispose();
+			});
+		});
+
+		it("keeps a nested sequence editable when its index changes", async () => {
+			await Offline(() => {
+				const seq = new Sequence(noOp, [0, [1, [2, 3]]]);
+				const nested = seq.events[1][1];
+				seq.events.shift();
+				expect(seq.events[0][1]).to.equal(nested);
+				nested.splice(0, 1);
+				expect(seq.length).to.equal(2);
+				seq.dispose();
+			});
+		});
+
 		it("can remove all of the events", async () => {
 			await Offline(() => {
 				const seq = new Sequence(noOp, [0, 1, 2, 3, 4, 5]);
@@ -336,6 +358,26 @@ describe("Sequence", () => {
 				transport.start(0);
 			}, 0.7);
 			expect(count).to.equal(4);
+		});
+
+		it("plays edits to nested events after the sequence has started", async () => {
+			const values: number[] = [];
+			await Offline(({ transport }) => {
+				const seq = new Sequence(
+					(_, value) => {
+						values.push(value);
+					},
+					[0, [1, [2, 3]]],
+					"8n"
+				).start(0);
+				seq.loop = false;
+				transport.start(0);
+
+				return atTime(0.1, () => {
+					seq.events[1][1][0] = 4;
+				});
+			}, 0.55);
+			expect(values).to.deep.equal([0, 1, 4, 3]);
 		});
 
 		it("starts an event added after the seq was started", async () => {
