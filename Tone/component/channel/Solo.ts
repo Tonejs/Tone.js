@@ -154,6 +154,10 @@ export class Solo extends ToneAudioNode<SoloOptions> {
 		super.dispose();
 		(Solo._allSolos.get(this.context) as Set<Solo>).delete(this);
 		this._removeSolo();
+		// unmute the remaining instances if this was the last soloed one
+		(Solo._allSolos.get(this.context) as Set<Solo>).forEach((instance) =>
+			instance._updateSolo()
+		);
 		return this;
 	}
 }

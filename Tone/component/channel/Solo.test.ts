@@ -79,6 +79,41 @@ describe("Solo", () => {
 			solB.dispose();
 		});
 
+		it("unmutes the other instances when the soloed instance is disposed", () => {
+			const solA = new Solo(true);
+			const solB = new Solo();
+			expect(solB.muted).to.be.true;
+			solA.dispose();
+			expect(solB.muted).to.be.false;
+			solB.dispose();
+		});
+
+		it("keeps the other instances muted when a soloed instance is disposed and another is still soloed", () => {
+			const solA = new Solo(true);
+			const solB = new Solo(true);
+			const solC = new Solo();
+			solA.dispose();
+			expect(solB.muted).to.be.false;
+			expect(solC.muted).to.be.true;
+			solB.dispose();
+			solC.dispose();
+		});
+
+		it("passes the remaining signal after the soloed instance is disposed", () => {
+			return ConstantOutput(
+				() => {
+					const soloA = new Solo().toDestination();
+					const soloB = new Solo().toDestination();
+					new Signal(10).connect(soloA);
+					new Signal(20).connect(soloB);
+					soloA.solo = true;
+					soloA.dispose();
+				},
+				20,
+				0.01
+			);
+		});
+
 		it("passes both signals when nothing is soloed", () => {
 			return ConstantOutput(
 				() => {
