@@ -90,6 +90,8 @@ export class PolySynth<
 		midi: MidiNote;
 		voice: Voice;
 		released: boolean;
+		// when releaseAll takes effect, which can be in the future
+		releaseTime: Seconds;
 	}> = [];
 
 	/**
@@ -266,6 +268,7 @@ export class PolySynth<
 					midi: midiNote,
 					voice,
 					released: false,
+					releaseTime: Infinity,
 				});
 				this.log("triggerAttack", note, time);
 			}
@@ -279,7 +282,8 @@ export class PolySynth<
 		notes.forEach((note) => {
 			const midiNote = new MidiClass(this.context, note).toMidi();
 			const event = this._activeVoices.find(
-				({ midi, released }) => midi === midiNote && !released
+				({ midi, released, releaseTime }) =>
+					midi === midiNote && !released && time < releaseTime
 			);
 			if (event) {
 				// trigger release on that note
@@ -459,8 +463,9 @@ export class PolySynth<
 	 */
 	releaseAll(time?: Time): this {
 		const computedTime = this.toSeconds(time);
-		this._activeVoices.forEach(({ voice }) => {
-			voice.triggerRelease(computedTime);
+		this._activeVoices.forEach((event) => {
+			event.voice.triggerRelease(computedTime);
+			event.releaseTime = Math.min(event.releaseTime, computedTime);
 		});
 		return this;
 	}

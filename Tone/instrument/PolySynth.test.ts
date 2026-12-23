@@ -254,6 +254,54 @@ describe("PolySynth", () => {
 			}, 1);
 			expect(buffer.getTimeOfLastSound()).to.be.closeTo(0.4, 0.01);
 		});
+
+		it("releases the new note when it is played again during the release of releaseAll", async () => {
+			let activeVoices = -1;
+			const buffer = await Offline(() => {
+				const synth = new PolySynth(Synth, {
+					envelope: {
+						release: 0.5,
+					},
+				}).toDestination();
+				return [
+					atTime(0, () => synth.triggerAttack("C4")),
+					atTime(0.1, () => synth.releaseAll()),
+					atTime(0.2, () => synth.triggerAttack("C4")),
+					atTime(0.3, () => synth.triggerRelease("C4")),
+					atTime(1, () => (activeVoices = synth.activeVoices)),
+				];
+			}, 1.2);
+			expect(activeVoices).to.equal(0);
+			expect(buffer.getTimeOfLastSound()).to.be.closeTo(0.8, 0.02);
+		});
+
+		it("releases the new note when it is played again after a releaseAll in the future", async () => {
+			const buffer = await Offline(() => {
+				const synth = new PolySynth(Synth, {
+					envelope: {
+						release: 0.5,
+					},
+				}).toDestination();
+				synth.triggerAttack("C4", 0);
+				synth.releaseAll(0.2);
+				synth.triggerAttack("C4", 0.3);
+				synth.triggerRelease("C4", 0.4);
+			}, 1.2);
+			expect(buffer.getTimeOfLastSound()).to.be.closeTo(0.9, 0.02);
+		});
+
+		it("does not cancel an earlier release when releaseAll is scheduled in the future", async () => {
+			const buffer = await Offline(() => {
+				const synth = new PolySynth(Synth, {
+					envelope: {
+						release: 0.1,
+					},
+				}).toDestination();
+				synth.triggerAttackRelease("C4", 0.2, 0);
+				return atTime(0.1, () => synth.releaseAll("+0.5"));
+			}, 1);
+			expect(buffer.getTimeOfLastSound()).to.be.closeTo(0.3, 0.02);
+		});
 	});
 
 	context("Transport sync", () => {
@@ -315,6 +363,62 @@ describe("PolySynth", () => {
 			expect(buffer.getRmsAtTime(0.6)).to.be.closeTo(0.2, 0.05);
 			expect(buffer.getRmsAtTime(1.1)).to.be.closeTo(0, 0.05);
 			expect(buffer.getRmsAtTime(1.6)).to.be.closeTo(0.2, 0.05);
+		});
+
+		it("releases a note which is restarted while the stopped note is still releasing", async () => {
+			const buffer = await Offline(({ transport }) => {
+				const synth = new PolySynth(Synth, {
+					envelope: {
+						release: 0.5,
+					},
+				})
+					.sync()
+					.toDestination();
+				synth.triggerAttackRelease("C4", 0.3, 0);
+				transport.start(0).stop(0.2).start(0.3);
+			}, 1.5);
+			expect(buffer.getTimeOfLastSound()).to.be.closeTo(1.1, 0.02);
+		});
+
+		it("releases the first note of the loop when it is held over the loop boundary", async () => {
+			const buffer = await Offline(({ transport }) => {
+				const synth = new PolySynth(Synth, {
+					envelope: {
+						release: 0.5,
+					},
+				})
+					.sync()
+					.toDestination();
+				synth.triggerAttackRelease("C4", 0.1, 0);
+				synth.triggerAttackRelease("C4", 0.5, 0.8);
+				transport.loopEnd = 1;
+				transport.loop = true;
+				transport.start(0);
+			}, 1.75);
+			expect(buffer.getTimeOfLastSound()).to.be.closeTo(1.6, 0.02);
+		});
+
+		it("releases a note which is played again after the transport position changes", async () => {
+			let activeVoices = -1;
+			const buffer = await Offline(({ transport }) => {
+				const synth = new PolySynth(Synth, {
+					envelope: {
+						release: 0.5,
+					},
+				})
+					.sync()
+					.toDestination();
+				synth.triggerAttackRelease("C4", 0.3, 0);
+				transport.start(0);
+				return [
+					atTime(0.2, () => {
+						transport.seconds = 0;
+					}),
+					atTime(1.2, () => (activeVoices = synth.activeVoices)),
+				];
+			}, 1.5);
+			expect(activeVoices).to.equal(0);
+			expect(buffer.getTimeOfLastSound()).to.be.closeTo(1, 0.02);
 		});
 
 		it("can unsync", async () => {
