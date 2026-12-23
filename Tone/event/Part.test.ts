@@ -148,6 +148,30 @@ describe("Part", () => {
 			expect(count).to.equal(2);
 		});
 
+		it("cancels everything and can be started again when no time is given to 'cancel'", async () => {
+			const invokedAt: number[] = [];
+			await Offline(({ transport }) => {
+				const part = new Part(
+					(time) => {
+						invokedAt.push(time);
+					},
+					[0, 0.2]
+				).start(0);
+				transport.start(0);
+				return atTime(0.1, () => {
+					expect(part.state).to.equal("started");
+					part.cancel();
+					expect(part.state).to.equal("stopped");
+					part.start(0.3);
+					expect(part.state).to.equal("stopped");
+				});
+			}, 0.6);
+			expect(invokedAt.length).to.equal(3);
+			expect(invokedAt[0]).to.be.closeTo(0, 0.01);
+			expect(invokedAt[1]).to.be.closeTo(0.3, 0.01);
+			expect(invokedAt[2]).to.be.closeTo(0.5, 0.01);
+		});
+
 		it("can add an event as a time and value", async () => {
 			await Offline(() => {
 				const part = new Part();

@@ -340,6 +340,7 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	 * @param after The time after which to cancel the scheduled events.
 	 */
 	cancel(after?: TransportTime | TransportTimeClass): this {
+		after = defaultArg(after, -Infinity);
 		this._forEach((event) => event.cancel(after));
 		this._state.cancel(this.toTicks(after));
 		return this;
