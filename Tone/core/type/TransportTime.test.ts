@@ -2,10 +2,12 @@ import { expect } from "chai";
 
 import { BasicTests } from "../../../test/helper/Basic.js";
 import { atTime, Offline } from "../../../test/helper/Offline.js";
+import { OfflineContext } from "../context/OfflineContext.js";
 import { getContext } from "../Global.js";
 import { Frequency } from "./Frequency.js";
 import { Ticks } from "./Ticks.js";
 import { Time } from "./Time.js";
+import { TimeBaseUnit } from "./TimeBase.js";
 import { TransportTime, TransportTimeClass } from "./TransportTime.js";
 
 describe("TransportTimeClass", () => {
@@ -166,6 +168,83 @@ describe("TransportTimeClass", () => {
 					transport.stop();
 				});
 			}, 0.6);
+		});
+	});
+
+	context("After a tempo change", () => {
+		// 0.5s at 120bpm is 192 ticks, 0.25s at 60bpm is another 48 ticks
+		const ticksAtCall = 192 + 48;
+
+		function afterTempoChange(
+			callback: (context: OfflineContext) => void
+		): Promise<unknown> {
+			return Offline((context) => {
+				const transport = context.transport;
+				transport.bpm.value = 120;
+				transport.bpm.setValueAtTime(60, 0.5);
+				transport.start(0);
+				return atTime(0.75, () => callback(context));
+			}, 0.8);
+		}
+
+		it("adds to the transport's current ticks", () => {
+			return afterTempoChange((context) => {
+				const toTicks = (time: string) =>
+					new TransportTimeClass(context, time).toTicks();
+				expect(toTicks("+0")).to.be.closeTo(ticksAtCall, 1);
+				expect(toTicks("+4n")).to.be.closeTo(ticksAtCall + 192, 1);
+				expect(toTicks("+18i")).to.be.closeTo(ticksAtCall + 18, 1);
+				expect(toTicks("+0.5")).to.be.closeTo(ticksAtCall + 96, 1);
+				expect(toTicks("+-0.5")).to.be.closeTo(ticksAtCall - 96, 1);
+			});
+		});
+
+		it("does not add to the current ticks if the units are separate", () => {
+			return afterTempoChange((context) => {
+				const toTicks = (time: string, units: TimeBaseUnit) =>
+					new TransportTimeClass(context, time, units).toTicks();
+				expect(toTicks("+4", "i")).to.be.closeTo(4, 0.01);
+				expect(toTicks("+4", "n")).to.be.closeTo(192, 0.01);
+			});
+		});
+
+		it("quantizes to the transport's ticks", () => {
+			return afterTempoChange((context) => {
+				const toTicks = (time: string) =>
+					new TransportTimeClass(context, time).toTicks();
+				expect(toTicks("@4n")).to.be.closeTo(384, 0.01);
+				expect(toTicks("@1m")).to.be.closeTo(768, 0.01);
+			});
+		});
+
+		it("can convert from a relative TransportTime", () => {
+			return afterTempoChange((context) => {
+				const time = new TransportTimeClass(context, "+4n");
+				// evaluating the time should not change the conversion
+				time.valueOf();
+				expect(time.toTicks()).to.be.closeTo(ticksAtCall + 192, 1);
+				expect(
+					new TransportTimeClass(context, time).toTicks()
+				).to.be.closeTo(ticksAtCall + 192, 1);
+			});
+		});
+
+		it("invokes events which are scheduled relative to now", async () => {
+			const invoked: Record<string, number> = {};
+			await Offline(({ transport }) => {
+				transport.bpm.value = 120;
+				transport.start(0);
+				return atTime(0.5, () => {
+					transport.bpm.value = 60;
+					["+0", "+0.25", "+8n", "@4n"].forEach((time) => {
+						transport.schedule((t) => (invoked[time] = t), time);
+					});
+				});
+			}, 2);
+			expect(invoked["+0"]).to.be.closeTo(0.5, 0.02);
+			expect(invoked["+0.25"]).to.be.closeTo(0.75, 0.02);
+			expect(invoked["+8n"]).to.be.closeTo(1, 0.02);
+			expect(invoked["@4n"]).to.be.closeTo(1.5, 0.02);
 		});
 	});
 
