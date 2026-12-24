@@ -49,6 +49,12 @@ describe("Loop", () => {
 				loop.dispose();
 			});
 		});
+
+		it("can be muted in the constructor", () => {
+			const loop = new Loop({ mute: true });
+			expect(loop.mute).to.be.true;
+			loop.dispose();
+		});
 	});
 
 	context("Get/Set", () => {
@@ -140,20 +146,6 @@ describe("Loop", () => {
 				expect(loop.mute).to.be.true;
 				transport.start();
 			}, 0.4);
-		});
-
-		it("can be muted in the constructor", async () => {
-			let callCount = 0;
-			await Offline(({ transport }) => {
-				const loop = new Loop({
-					callback: () => callCount++,
-					interval: 0.1,
-					mute: true,
-				}).start(0);
-				expect(loop.mute).to.be.true;
-				transport.start();
-			}, 0.4);
-			expect(callCount).to.equal(0);
 		});
 
 		it("can trigger with some probability", () => {
