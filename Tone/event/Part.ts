@@ -8,7 +8,7 @@ import {
 	Time,
 	TransportTime,
 } from "../core/type/Units.js";
-import { defaultArg, optionsFromArguments } from "../core/util/Defaults.js";
+import { optionsFromArguments } from "../core/util/Defaults.js";
 import { StateTimeline } from "../core/util/StateTimeline.js";
 import {
 	isArray,
@@ -116,13 +116,11 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	start(time?: TransportTime, offset?: Time): this {
 		const ticks = this.toTicks(time);
 		if (this._state.getValueAtTime(ticks) !== "started") {
-			offset = defaultArg(offset, this._loop ? this._loopStart : 0);
-			if (this._loop) {
-				offset = defaultArg(offset, this._loopStart);
-			} else {
-				offset = defaultArg(offset, 0);
-			}
-			const computedOffset = this.toTicks(offset);
+			// _loopStart is already in ticks, only a given offset needs converting
+			const defaultOffset = this._loop ? this._loopStart : 0;
+			const computedOffset = isDefined(offset)
+				? this.toTicks(offset)
+				: defaultOffset;
 			this._state.add({
 				id: -1,
 				offset: computedOffset,
@@ -144,7 +142,8 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	 * @param  offset
 	 */
 	private _startNote(event: ToneEvent, ticks: Ticks, offset: Ticks): void {
-		ticks -= offset;
+		// the events are spaced by the playbackRate, so the offset is too
+		ticks -= Math.round(offset / this._playbackRate);
 		if (this._loop) {
 			if (
 				event.startOffset >= this._loopStart &&
@@ -486,6 +485,17 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	set playbackRate(rate) {
 		this._playbackRate = rate;
 		this._setAll("playbackRate", rate);
+		// the start of the events depends on the playbackRate if there is an offset
+		let startedWithOffset = false;
+		this._state.forEach((event) => {
+			startedWithOffset ||= event.state === "started" && event.offset > 0;
+		});
+		if (startedWithOffset) {
+			this._forEach((event) => {
+				event.cancel();
+				this._restartEvent(event);
+			});
+		}
 	}
 
 	/**
