@@ -49,6 +49,21 @@ describe("Pattern", () => {
 				pattern.dispose();
 			});
 		});
+
+		it("can be muted in the constructor", async () => {
+			let callCount = 0;
+			await Offline(({ transport }) => {
+				const pattern = new Pattern({
+					callback: () => callCount++,
+					interval: 0.1,
+					mute: true,
+					values: [1, 2, 3],
+				}).start(0);
+				expect(pattern.mute).to.be.true;
+				transport.start();
+			}, 0.4);
+			expect(callCount).to.equal(0);
+		});
 	});
 
 	context("Get/Set", () => {

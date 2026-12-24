@@ -73,6 +73,7 @@ export class Loop<
 			playbackRate: options.playbackRate,
 			probability: options.probability,
 			humanize: options.humanize,
+			mute: options.mute,
 		});
 
 		this.callback = options.callback;
