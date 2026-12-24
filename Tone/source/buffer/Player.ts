@@ -74,6 +74,16 @@ export class Player extends Source<PlayerOptions> {
 	private _activeSources: Set<ToneBufferSource> = new Set();
 
 	/**
+	 * The sources which end by themselves, because they reach the end of the buffer
+	 * or of the duration passed to 'start'. At 'time' there are 'remaining' seconds
+	 * of the buffer left to play, which are over at 'end'.
+	 */
+	private _implicitEnds: Map<
+		ToneBufferSource,
+		{ time: Seconds; remaining: Seconds; end: Seconds }
+	> = new Map();
+
+	/**
 	 * Used as the source of the TickParam, but not started or used for anything else.
 	 */
 	private _constantSource = new ToneConstantSource({
@@ -238,6 +248,7 @@ export class Player extends Source<PlayerOptions> {
 
 		// delete the source from the active sources
 		this._activeSources.delete(source as ToneBufferSource);
+		this._implicitEnds.delete(source as ToneBufferSource);
 		if (
 			this._activeSources.size === 0 &&
 			!this._synced &&
@@ -295,10 +306,10 @@ export class Player extends Source<PlayerOptions> {
 			duration,
 			Math.max(this._buffer.duration - computedOffset, 0)
 		);
-		let computedDuration = this.toSeconds(duration);
+		const bufferDuration = this.toSeconds(duration);
 
 		// scale it by the playback rate
-		computedDuration = computedDuration / this._playbackRate;
+		const computedDuration = bufferDuration / this._playbackRate;
 
 		// get the start time
 		startTime = this.toSeconds(startTime);
@@ -332,6 +343,13 @@ export class Player extends Source<PlayerOptions> {
 
 		// add it to the array of active sources
 		this._activeSources.add(source);
+		if (!this._loop) {
+			this._implicitEnds.set(source, {
+				time: startTime,
+				remaining: bufferDuration,
+				end: startTime + computedDuration,
+			});
+		}
 
 		// used to track the progress of the player
 		const seekDelta = computedOffset - this._getProgressAtTime(startTime);
@@ -360,6 +378,7 @@ export class Player extends Source<PlayerOptions> {
 	protected _stop(time?: Time): void {
 		const computedTime = this.toSeconds(time);
 		this._activeSources.forEach((source) => source.stop(computedTime));
+		this._implicitEnds.clear();
 		this._progressTracker.setValueAtTime(0, computedTime);
 	}
 
@@ -376,7 +395,11 @@ export class Player extends Source<PlayerOptions> {
 	}
 
 	protected _restart(time?: Seconds, offset?: Time, duration?: Time): void {
-		[...this._activeSources].pop()?.stop(time); // explicitly stop only the most recently created source, to avoid edge case when > 1 source exists and _stop() erroneously sets all stop times past original end offset
+		const source = [...this._activeSources].pop(); // explicitly stop only the most recently created source, to avoid edge case when > 1 source exists and _stop() erroneously sets all stop times past original end offset
+		if (source) {
+			source.stop(time);
+			this._implicitEnds.delete(source);
+		}
 		this._start(time, offset, duration);
 	}
 
@@ -488,6 +511,7 @@ export class Player extends Source<PlayerOptions> {
 			source.loop = loop;
 		});
 		if (loop) {
+			this._implicitEnds.clear();
 			// remove the next stopEvent
 			const stopEvent = this._state.getNextState("stopped", this.now());
 			if (stopEvent) {
@@ -509,28 +533,60 @@ export class Player extends Source<PlayerOptions> {
 		return this._playbackRate;
 	}
 	set playbackRate(rate) {
+		const previousRate = this._playbackRate;
 		this._playbackRate = rate;
 		const now = this.now();
 		this._progressTracker.setValueAtTime(rate, now);
 
-		// cancel the stop event since it's at a different time now
-		const stopEvent = this._state.getNextState("stopped", now);
-		if (stopEvent?.implicitEnd) {
-			this._state.cancel(stopEvent.time);
-			this._activeSources.forEach((source) => source.cancelStop());
-
-			const progress = this._getProgressAtTime(now);
-			const remainingTime = this._buffer.duration - progress;
-			const newStopTime = now + remainingTime / rate;
-			// reschedule the implicit stop event
-			this._state.setStateAtTime("stopped", newStopTime, {
-				implicitEnd: true,
-			});
-		}
+		this._updateImplicitEnds(previousRate, now);
 
 		// set all the sources
 		this._activeSources.forEach((source) => {
 			source.playbackRate.setValueAtTime(rate, now);
+		});
+	}
+
+	/**
+	 * Move the end of the sources which end by themselves after the playback rate changed.
+	 */
+	private _updateImplicitEnds(previousRate: Positive, now: Seconds): void {
+		let stateUpdated = this._synced;
+		this._implicitEnds.forEach((implicitEnd, source) => {
+			const previousEnd = implicitEnd.end;
+			// it's too late once the source is over or fading out
+			if (previousEnd - this.toSeconds(source.fadeOut) <= now) {
+				return;
+			}
+			if (now > implicitEnd.time) {
+				implicitEnd.remaining -=
+					(now - implicitEnd.time) * previousRate;
+				implicitEnd.time = now;
+			}
+			const duration = implicitEnd.remaining / this._playbackRate;
+			const end = implicitEnd.time + duration;
+			implicitEnd.end = end;
+			// it never ends while the rate is 0
+			if (end === Infinity) {
+				source.cancelStop();
+			} else {
+				source.fadeOut = Math.min(
+					this.toSeconds(this.fadeOut),
+					duration
+				);
+				source.stop(end - source.fadeOut);
+			}
+			// reschedule the implicit stop event
+			if (!stateUpdated) {
+				stateUpdated = true;
+				if (previousEnd !== Infinity) {
+					this._state.cancel(previousEnd);
+				}
+				if (end !== Infinity) {
+					this._state.setStateAtTime("stopped", end, {
+						implicitEnd: true,
+					});
+				}
+			}
 		});
 	}
 
@@ -561,6 +617,7 @@ export class Player extends Source<PlayerOptions> {
 		// disconnect all of the players
 		this._activeSources.forEach((source) => source.dispose());
 		this._activeSources.clear();
+		this._implicitEnds.clear();
 		this._buffer.dispose();
 		this._constantSource.dispose();
 		this._progressTracker.dispose();
