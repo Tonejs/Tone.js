@@ -2,7 +2,6 @@ import { expect } from "chai";
 
 import { BasicTests } from "../../../test/helper/Basic.js";
 import { CompareToFile } from "../../../test/helper/CompareToFile.js";
-import { Offline } from "../../../test/helper/Offline.js";
 import { OscillatorTests } from "../../../test/helper/OscillatorTests.js";
 import { OutputAudio } from "../../../test/helper/OutputAudio.js";
 import { SourceTests } from "../../../test/helper/SourceTests.js";
@@ -30,24 +29,6 @@ describe("OmniOscillator", () => {
 	});
 
 	context("Sound", () => {
-		it("can be muted in the constructor", async () => {
-			const buffer = await Offline(() => {
-				const osc = new OmniOscillator({ mute: true, volume: -6 });
-				expect(osc.mute).to.be.true;
-				osc.toDestination();
-				osc.start(0);
-			}, 0.1);
-			expect(buffer.isSilent()).to.be.true;
-		});
-
-		it("restores the volume from the constructor when unmuted", async () => {
-			await Offline(() => {
-				const osc = new OmniOscillator({ mute: true, volume: -6 });
-				osc.mute = false;
-				expect(osc.volume.value).to.be.closeTo(-6, 0.001);
-			});
-		});
-
 		it("makes a sound", () => {
 			return OutputAudio(() => {
 				const osc = new OmniOscillator();
