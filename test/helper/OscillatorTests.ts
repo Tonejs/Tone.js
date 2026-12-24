@@ -15,6 +15,17 @@ export function OscillatorTests(Constr, args?): void {
 			instance.dispose();
 		});
 
+		it("can be muted in the constructor", () => {
+			const instance = new Constr({
+				mute: true,
+				volume: -6,
+			});
+			expect(instance.mute).to.be.true;
+			instance.mute = false;
+			expect(instance.volume.value).to.be.closeTo(-6, 0.001);
+			instance.dispose();
+		});
+
 		it("can set/set the frequency", () => {
 			const instance = new Constr(args);
 			instance.frequency.value = 110;
