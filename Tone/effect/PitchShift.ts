@@ -187,7 +187,7 @@ export class PitchShift extends FeedbackEffect<PitchShiftOptions> {
 			this._lfoA.max = this._windowSize;
 			this._lfoB.min = 0;
 			this._lfoB.max = this._windowSize;
-			factor = intervalToFrequencyRatio(interval - 1) + 1;
+			factor = 1 - intervalToFrequencyRatio(interval);
 		} else {
 			this._lfoA.min = this._windowSize;
 			this._lfoA.max = 0;
