@@ -333,6 +333,133 @@ describe("Player", () => {
 		});
 	});
 
+	context("Changing the playbackRate while playing", () => {
+		/**
+		 * A buffer whose value is the position in seconds divided by 10
+		 */
+		function positionBuffer(duration: number): ToneAudioBuffer {
+			const { sampleRate } = getContext();
+			return ToneAudioBuffer.fromArray(
+				Float32Array.from(
+					{ length: duration * sampleRate },
+					(_, i) => i / sampleRate / 10
+				)
+			);
+		}
+
+		it("keeps the duration passed to start", async () => {
+			const output = await Offline(() => {
+				const player = new Player(positionBuffer(2)).toDestination();
+				player.start(0, 0, 1);
+				return [
+					atTime(0.5, () => {
+						player.playbackRate = 2;
+					}),
+					atTime(0.7, () => {
+						expect(player.state).to.equal("started");
+					}),
+					atTime(0.8, () => {
+						expect(player.state).to.equal("stopped");
+					}),
+				];
+			}, 1.5);
+			expect(output.getValueAtTime(0.4)).to.be.closeTo(0.04, 0.002);
+			expect(output.getValueAtTime(0.7)).to.be.closeTo(0.09, 0.002);
+			expect(output.getValueAtTime(0.8)).to.equal(0);
+			expect(output.getValueAtTime(1.2)).to.equal(0);
+		});
+
+		it("keeps the fadeOut", async () => {
+			const output = await Offline(() => {
+				const player = new Player({
+					url: ToneAudioBuffer.fromArray(
+						new Float32Array(2 * getContext().sampleRate).fill(1)
+					),
+					fadeOut: 0.4,
+				}).toDestination();
+				player.start(0);
+				return atTime(1, () => {
+					player.playbackRate = 2;
+				});
+			}, 2);
+			// ends at 1.5, so the fade starts at 1.1
+			expect(output.getValueAtTime(1.05)).to.be.closeTo(1, 0.02);
+			expect(output.getValueAtTime(1.3)).to.be.closeTo(0.5, 0.03);
+			expect(output.getValueAtTime(1.4)).to.be.closeTo(0.25, 0.03);
+			expect(output.getValueAtTime(1.6)).to.equal(0);
+		});
+
+		it("plays to the end of the buffer when synced and slowed down", async () => {
+			const output = await Offline(({ transport }) => {
+				const player = new Player(positionBuffer(1)).toDestination();
+				player.sync().start(0);
+				transport.start(0);
+				return atTime(0.5, () => {
+					player.playbackRate = 0.5;
+				});
+			}, 2);
+			expect(output.getValueAtTime(0.9)).to.be.closeTo(0.07, 0.002);
+			expect(output.getValueAtTime(1.4)).to.be.closeTo(0.095, 0.002);
+			expect(output.getValueAtTime(1.6)).to.equal(0);
+		});
+
+		it("does not bring back the audio from before a seek", async () => {
+			const output = await Offline(() => {
+				const player = new Player(positionBuffer(4)).toDestination();
+				player.start(0);
+				return atTime(0.5, () => {
+					player.seek(2);
+					player.playbackRate = 1.5;
+				});
+			}, 1);
+			expect(output.getValueAtTime(0.4)).to.be.closeTo(0.04, 0.002);
+			expect(output.getValueAtTime(0.7)).to.be.closeTo(0.23, 0.002);
+		});
+
+		it("can be paused with a rate of 0", async () => {
+			const output = await Offline(() => {
+				const player = new Player(positionBuffer(1)).toDestination();
+				player.start(0);
+				return [
+					atTime(0.5, () => {
+						player.playbackRate = 0;
+					}),
+					atTime(1, () => {
+						player.playbackRate = 1;
+					}),
+					atTime(1.4, () => {
+						expect(player.state).to.equal("started");
+					}),
+					atTime(1.6, () => {
+						expect(player.state).to.equal("stopped");
+					}),
+				];
+			}, 2);
+			expect(output.getValueAtTime(0.8)).to.be.closeTo(0.05, 0.002);
+			expect(output.getValueAtTime(1.3)).to.be.closeTo(0.08, 0.002);
+			expect(output.getValueAtTime(1.6)).to.equal(0);
+		});
+
+		it("ends at the right time when the rate is changed before the start", async () => {
+			const output = await Offline(() => {
+				const player = new Player(positionBuffer(1)).toDestination();
+				player.start(0.5);
+				player.playbackRate = 2;
+				return [
+					atTime(0.8, () => {
+						expect(player.state).to.equal("started");
+					}),
+					atTime(1.1, () => {
+						expect(player.state).to.equal("stopped");
+					}),
+				];
+			}, 1.5);
+			expect(output.getValueAtTime(0.4)).to.equal(0);
+			expect(output.getValueAtTime(0.8)).to.be.closeTo(0.06, 0.002);
+			expect(output.getValueAtTime(1.1)).to.equal(0);
+		});
+	});
+
 	context("Get/Set", () => {
 		it("can be set with an options object", () => {
 			const player = new Player();
