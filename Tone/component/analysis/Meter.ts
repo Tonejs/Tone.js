@@ -14,9 +14,9 @@ export interface MeterOptions<ChannelCount extends number>
 
 /**
  * Meter gets the [RMS](https://en.wikipedia.org/wiki/Root_mean_square)
- * of an input signal. It can also get the raw value of the input signal.
- * Setting `normalRange` to `true` will covert the output to a range of
- * 0-1. See an example using a graphical display
+ * of an input signal with {@link getValue} and the sample peak with {@link getPeak}.
+ * Set {@link normalRange} to `true` for linear amplitude instead of decibels.
+ * See an example using a graphical display
  * [here](https://tonejs.github.io/examples/meter).
  * @see {@link DCMeter}.
  *
@@ -37,9 +37,7 @@ export class Meter<ChannelCount extends number = 1> extends MeterBase<
 	readonly name: string = "Meter";
 
 	/**
-	 * If the output should be in decibels or normal range between 0-1. If `normalRange` is false,
-	 * the output range will be the measured decibel value, otherwise the decibel value will be converted to
-	 * the range of 0-1
+	 * Return linear amplitude instead of decibels. A gain of 1 corresponds to 0 dB.
 	 */
 	normalRange: boolean;
 
@@ -140,6 +138,30 @@ export class Meter<ChannelCount extends number = 1> extends MeterBase<
 		} else {
 			return vals as ChannelCount extends 1 ? number : number[];
 		}
+	}
+
+	/**
+	 * Get the largest absolute sample in the current waveform frame for each channel.
+	 * Returns a number for mono or an array for multiple channels, in decibels
+	 * unless {@link normalRange} is true. Linear peaks can exceed 1.
+	 * This does not hold peaks between calls, estimate inter-sample peaks,
+	 * or affect the smoothing of {@link getValue}.
+	 */
+	getPeak(): ChannelCount extends 1 ? number : number[] {
+		const values = this._analyser.getValue();
+		return (
+			Array.isArray(values)
+				? values.map((channel) => this._getPeak(channel))
+				: this._getPeak(values)
+		) as ChannelCount extends 1 ? number : number[];
+	}
+
+	private _getPeak(values: Float32Array): number {
+		let peak = 0;
+		for (let i = 0; i < values.length; i++) {
+			peak = Math.max(peak, Math.abs(values[i]));
+		}
+		return this.normalRange ? peak : gainToDb(peak);
 	}
 
 	/**
