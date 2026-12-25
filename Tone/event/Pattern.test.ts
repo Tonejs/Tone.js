@@ -49,6 +49,12 @@ describe("Pattern", () => {
 				pattern.dispose();
 			});
 		});
+
+		it("can be muted in the constructor", () => {
+			const pattern = new Pattern({ mute: true });
+			expect(pattern.mute).to.be.true;
+			pattern.dispose();
+		});
 	});
 
 	context("Get/Set", () => {
