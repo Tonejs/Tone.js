@@ -932,7 +932,7 @@ describe("Envelope", () => {
 			}
 			expect(buffer.getValueAtTime(0.69)).to.be.closeTo(0.26, 0.01);
 			expect(buffer.getValueAtTime(0.701)).to.be.closeTo(0.25, 0.01);
-			expect(buffer.getValueAtTime(0.75)).to.be.within(0.3, 0.45);
+			expect(buffer.getValueAtTime(0.75)).to.be.closeTo(0.375, 0.01);
 			expect(buffer.getValueAtTime(0.9)).to.be.closeTo(0.5, 0.01);
 		});
 
