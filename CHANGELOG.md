@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.88](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.89](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,7 @@
 
 ### Bug Fixes
 
+- **Loop:** apply the mute option passed to the constructor ([#1581](https://github.com/Tonejs/Tone.js/pull/1581)) (`baf9dab`)
 - **OmniOscillator:** apply the mute option passed to the constructor ([#1582](https://github.com/Tonejs/Tone.js/pull/1582)) (`beff118`)
 - **Sequence:** reschedule edits to nested events ([#1566](https://github.com/Tonejs/Tone.js/pull/1566)) (`18ff813`)
 - **examples:** update docs links ([#1564](https://github.com/Tonejs/Tone.js/pull/1564)) (`09c4566`)
