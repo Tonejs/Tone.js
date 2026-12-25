@@ -452,6 +452,23 @@ describe("Sequence", () => {
 			expect(invocations).to.equal(9);
 		});
 
+		it("starts at the loopStart", async () => {
+			const values: string[] = [];
+			await Offline(({ transport }) => {
+				new Sequence({
+					events: ["a", "b", "c", "d"],
+					loopStart: 1,
+					subdivision: "8n",
+					callback(time, value): void {
+						expect(time).to.be.closeTo(values.length * 0.25, 0.01);
+						values.push(value);
+					},
+				}).start(0);
+				transport.start(0);
+			}, 1.1);
+			expect(values).to.deep.equal(["b", "c", "d", "b", "c"]);
+		});
+
 		it("can set the loop points after starting", async () => {
 			let invoked = false;
 			await Offline(({ transport }) => {

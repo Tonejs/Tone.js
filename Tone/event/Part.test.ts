@@ -871,6 +871,129 @@ describe("Part", () => {
 		});
 	});
 
+	context("start position", () => {
+		/**
+		 * Start the part and collect the time and value of every event
+		 */
+		async function getEvents(
+			options: ConstructorParameters<typeof Part>[0],
+			start: (part: Part) => void
+		) {
+			const events: { time: number; value: string }[] = [];
+			await Offline(({ transport }) => {
+				const part = new Part({
+					...options,
+					callback: (time, value) => events.push({ time, value }),
+				});
+				start(part);
+				transport.start(0);
+			}, 0.85);
+			return events.sort((a, b) => a.time - b.time);
+		}
+
+		function expectEvents(
+			events: { time: number; value: string }[],
+			expected: [number, string][]
+		) {
+			expect(events.map((event) => event.value)).to.deep.equal(
+				expected.map(([, value]) => value)
+			);
+			events.forEach((event, i) => {
+				expect(event.time).to.be.closeTo(expected[i][0], 0.01);
+			});
+		}
+
+		it("starts at the loopStart if there is no offset", async () => {
+			const events = await getEvents(
+				{
+					events: [
+						[0, "a"],
+						[0.1, "b"],
+						[0.2, "c"],
+						[0.3, "d"],
+					],
+					loop: true,
+					loopStart: 0.1,
+					loopEnd: 0.4,
+				},
+				(part) => part.start(0)
+			);
+			expectEvents(events, [
+				[0, "b"],
+				[0.1, "c"],
+				[0.2, "d"],
+				[0.3, "b"],
+				[0.4, "c"],
+				[0.5, "d"],
+				[0.6, "b"],
+				[0.7, "c"],
+				[0.8, "d"],
+			]);
+		});
+
+		it("scales the offset with the playbackRate", async () => {
+			const events = await getEvents(
+				{
+					events: [
+						[0, "a"],
+						[0.2, "b"],
+						[0.6, "c"],
+					],
+					playbackRate: 2,
+				},
+				(part) => part.start(0.1, 0.2)
+			);
+			expectEvents(events, [
+				[0.1, "b"],
+				[0.3, "c"],
+			]);
+		});
+
+		it("scales the offset of a loop with the playbackRate", async () => {
+			const events = await getEvents(
+				{
+					events: [
+						[0, "a"],
+						[0.2, "b"],
+						[0.6, "c"],
+					],
+					loop: true,
+					loopEnd: 0.8,
+					playbackRate: 2,
+				},
+				(part) => part.start(0.1, 0.2)
+			);
+			expectEvents(events, [
+				[0.1, "b"],
+				[0.3, "c"],
+				[0.4, "a"],
+				[0.5, "b"],
+				[0.7, "c"],
+				[0.8, "a"],
+			]);
+		});
+
+		it("keeps the start position when the playbackRate changes", async () => {
+			const events = await getEvents(
+				{
+					events: [
+						[0, "a"],
+						[0.1, "b"],
+						[0.3, "c"],
+					],
+				},
+				(part) => {
+					part.start(0.1, 0.1);
+					part.playbackRate = 0.5;
+				}
+			);
+			expectEvents(events, [
+				[0.1, "b"],
+				[0.5, "c"],
+			]);
+		});
+	});
+
 	context("playbackRate", () => {
 		it("can adjust the playbackRate", async () => {
 			let invoked = false;
