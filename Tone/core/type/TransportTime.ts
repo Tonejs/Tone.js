@@ -1,6 +1,6 @@
 import { getContext } from "../Global.js";
 import { Seconds, Ticks } from "../type/Units.js";
-import { isDefined } from "../util/TypeCheck.js";
+import { isDefined, isString } from "../util/TypeCheck.js";
 import { TimeClass } from "./Time.js";
 import { TimeBaseUnit, TimeExpression, TimeValue } from "./TimeBase.js";
 
@@ -27,15 +27,39 @@ export class TransportTimeClass<
 	 * Return the time in ticks.
 	 */
 	toTicks(): Ticks {
-		if (isDefined(this._val)) {
+		if (this._val instanceof TransportTimeClass) {
+			return this._val.toTicks();
+		}
+		// "+" and "@" times are relative to the transport's current position,
+		// unless they have a separate unit. valueOf sets "now" and "quantize".
+		const hasSeparateUnit =
+			isDefined(this._units) &&
+			!["now", "quantize"].includes(this._units as string);
+		const relative =
+			isString(this._val) && !hasSeparateUnit
+				? this._val.trim().match(/^([+@])(.+)/)
+				: null;
+		if (isDefined(this._val) && !relative) {
 			return super.toTicks();
 		}
-		// read the transport's actual current tick instead of re-deriving it
+		// read the transport's actual ticks instead of re-deriving them
 		// from elapsed seconds at the current bpm, which ignores tempo changes.
-		// round up to the next tick since the current one may already be
-		// in the middle of being processed by the clock.
 		const transport = this.context.transport;
-		return Math.ceil(transport.getTicksAtTime(transport.now()));
+		if (relative && relative[1] === "@") {
+			return transport.getTicksAtTime(
+				transport.nextSubdivision(relative[2])
+			);
+		}
+		const currentTicks = transport.getTicksAtTime(transport.now());
+		const offset = relative
+			? new TransportTimeClass(this.context, relative[2]).toTicks()
+			: 0;
+		if (offset < 0) {
+			return currentTicks + offset;
+		}
+		// at least the next tick since the current one may already be
+		// in the middle of being processed by the clock.
+		return Math.max(currentTicks + offset, Math.ceil(currentTicks));
 	}
 
 	protected _getExpressions(): TimeExpression<Type> {
