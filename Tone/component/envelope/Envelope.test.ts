@@ -909,5 +909,64 @@ describe("Envelope", () => {
 			expect(buffer.getValueAtTime(0.8)).to.be.closeTo(0.95, 0.01);
 			expect(buffer.getValueAtTime(0.9)).to.be.closeTo(1, 0.01);
 		});
+
+		it("retriggers a custom attack curve from the current value when the velocity is less than 1", async () => {
+			const buffer = await Offline(() => {
+				const env = new Envelope({
+					attack: 0.2,
+					attackCurve: "sine",
+					decay: 0,
+					release: 0.4,
+					releaseCurve: "linear",
+					sustain: 1,
+				}).toDestination();
+				env.triggerAttack(0, 0.5);
+				// the same velocity again, there is nothing to change
+				env.triggerAttack(0.3, 0.5);
+				env.triggerRelease(0.5);
+				// half way through the release
+				env.triggerAttack(0.7, 0.5);
+			}, 1);
+			for (let time = 0.2; time < 0.5; time += 0.01) {
+				expect(buffer.getValueAtTime(time)).to.be.closeTo(0.5, 0.01);
+			}
+			expect(buffer.getValueAtTime(0.69)).to.be.closeTo(0.26, 0.01);
+			expect(buffer.getValueAtTime(0.701)).to.be.closeTo(0.25, 0.01);
+			expect(buffer.getValueAtTime(0.75)).to.be.closeTo(0.375, 0.01);
+			expect(buffer.getValueAtTime(0.9)).to.be.closeTo(0.5, 0.01);
+		});
+
+		it("ramps down to the velocity when a custom attack curve is retriggered above it", async () => {
+			const buffer = await Offline(() => {
+				const env = new Envelope({
+					attack: 0.2,
+					attackCurve: "sine",
+					decay: 0,
+					sustain: 1,
+				}).toDestination();
+				env.triggerAttack(0, 0.6);
+				env.triggerAttack(0.3, 0.2);
+			}, 0.5);
+			// the remaining attack is (1 - 0.6) * 0.2 = 0.08 seconds
+			expect(buffer.getValueAtTime(0.29)).to.be.closeTo(0.6, 0.01);
+			expect(buffer.getValueAtTime(0.301)).to.be.closeTo(0.6, 0.01);
+			expect(buffer.getValueAtTime(0.34)).to.be.closeTo(0.4, 0.01);
+			expect(buffer.getValueAtTime(0.4)).to.be.closeTo(0.2, 0.01);
+		});
+
+		it("can use an attack curve with only two values", async () => {
+			const buffer = await Offline(() => {
+				const env = new Envelope({
+					attack: 0.2,
+					attackCurve: [0, 1],
+					decay: 0,
+					sustain: 1,
+				}).toDestination();
+				env.triggerAttack(0);
+			}, 0.4);
+			expect(buffer.getValueAtTime(0)).to.be.closeTo(0, 0.01);
+			expect(buffer.getValueAtTime(0.1)).to.be.closeTo(0.5, 0.01);
+			expect(buffer.getValueAtTime(0.3)).to.be.closeTo(1, 0.01);
+		});
 	});
 });
