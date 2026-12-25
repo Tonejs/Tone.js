@@ -56,7 +56,8 @@ type TransportEventNames =
 	| "loop"
 	| "loopEnd"
 	| "loopStart"
-	| "ticks";
+	| "ticks"
+	| "cancel";
 
 interface SyncedSignalEvent {
 	signal: Signal;
@@ -390,13 +391,15 @@ export class TransportInstance
 	 * @param after Clear all events after this time.
 	 */
 	cancel(after: TransportTime = 0): this {
-		const computedAfter = this.toTicks(after);
+		const afterTime = new TransportTimeClass(this.context, after);
+		const computedAfter = afterTime.toTicks();
 		this._timeline.forEachFrom(computedAfter, (event) =>
 			this.clear(event.id)
 		);
 		this._repeatedEvents.forEachFrom(computedAfter, (event) =>
 			this.clear(event.id)
 		);
+		this.emit("cancel", afterTime.toSeconds());
 		return this;
 	}
 
