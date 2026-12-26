@@ -89,6 +89,29 @@ describe("OnePoleFilter", () => {
 		});
 	});
 
+	context("High frequencies", () => {
+		(["lowpass", "highpass"] as const).forEach((type) => {
+			it(`stays stable as a ${type} above 14 kHz`, async () => {
+				const buffer = await Offline(() => {
+					const filter = new OnePoleFilter(
+						18000,
+						type
+					).toDestination();
+					new Oscillator(20000).connect(filter).start(0);
+				}, 0.1);
+				expect(buffer.getRmsAtTime(0.09)).to.be.within(0, 2);
+			});
+		});
+
+		it("does not boost high frequencies as a lowpass", () => {
+			const filter = new OnePoleFilter(12000, "lowpass");
+			filter
+				.getFrequencyResponse(128)
+				.forEach((v) => expect(v).to.be.within(0, 1.001));
+			filter.dispose();
+		});
+	});
+
 	context("Response Curve", () => {
 		it("can get the response curve", () => {
 			const filter = new OnePoleFilter();
