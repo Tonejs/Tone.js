@@ -214,9 +214,7 @@ export class FatOscillator
 			}
 			// set the spread
 			this.spread = this._spread;
-			if (this.state === "started") {
-				this._forEach((osc) => osc.start());
-			}
+			this._resume();
 		}
 	}
 

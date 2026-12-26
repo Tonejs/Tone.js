@@ -2,6 +2,7 @@ import { expect } from "chai";
 
 import { BasicTests } from "../../../test/helper/Basic.js";
 import { CompareToFile } from "../../../test/helper/CompareToFile.js";
+import { Offline } from "../../../test/helper/Offline.js";
 import { OscillatorTests } from "../../../test/helper/OscillatorTests.js";
 import { OutputAudio } from "../../../test/helper/OutputAudio.js";
 import { SourceTests } from "../../../test/helper/SourceTests.js";
@@ -307,6 +308,26 @@ describe("OmniOscillator", () => {
 			expect(omni.modulationIndex).to.be.undefined;
 			expect(omni.harmonicity).to.be.undefined;
 			omni.dispose();
+		});
+
+		it("keeps the scheduled starts and stops when the source type changes", async () => {
+			const buffer = await Offline(({ transport }) => {
+				const osc = new OmniOscillator(440).toDestination();
+				osc.start(0.1).stop(0.3).start(0.5).stop(0.7);
+				osc.type = "fmsine";
+				transport.schedule(() => (osc.type = "fatsawtooth"), 0.2);
+				transport.start(0);
+			}, 0.9);
+			const isSilent = (from: number, to: number) =>
+				buffer
+					.toArray()[0]
+					.slice(from * buffer.sampleRate, to * buffer.sampleRate)
+					.every((value) => Math.abs(value) < 0.001);
+			expect(isSilent(0, 0.09)).to.equal(true);
+			expect(isSilent(0.21, 0.29)).to.equal(false);
+			expect(isSilent(0.32, 0.49)).to.equal(true);
+			expect(isSilent(0.51, 0.69)).to.equal(false);
+			expect(isSilent(0.72, 0.9)).to.equal(true);
 		});
 	});
 });

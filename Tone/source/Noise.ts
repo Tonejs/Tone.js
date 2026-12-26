@@ -1,5 +1,5 @@
 import { ToneAudioBuffer } from "../core/context/ToneAudioBuffer.js";
-import { Positive, Time } from "../core/type/Units.js";
+import { Positive, Seconds, Time } from "../core/type/Units.js";
 import { assert } from "../core/util/Debug.js";
 import { optionsFromArguments } from "../core/util/Defaults.js";
 import { Source, SourceOptions } from "../source/Source.js";
@@ -38,9 +38,9 @@ export class Noise extends Source<NoiseOptions> {
 	readonly name: string = "Noise";
 
 	/**
-	 * Private reference to the source
+	 * The sources which are playing or scheduled, and when each of them stops
 	 */
-	private _source: ToneBufferSource | null = null;
+	private _sources: Map<ToneBufferSource, Seconds> = new Map();
 
 	/**
 	 * private reference to the type
@@ -102,11 +102,10 @@ export class Noise extends Source<NoiseOptions> {
 		assert(type in _noiseBuffers, "Noise: invalid type: " + type);
 		if (this._type !== type) {
 			this._type = type;
-			// if it's playing, stop and restart it
-			if (this.state === "started") {
-				const now = this.now();
-				this._stop(now);
-				this._start(now);
+			// replace the sources which are playing or scheduled
+			if (this._sources.size) {
+				this._stop(this.now());
+				this._resume();
 			}
 		}
 	}
@@ -120,9 +119,9 @@ export class Noise extends Source<NoiseOptions> {
 	}
 	set playbackRate(rate: Positive) {
 		this._playbackRate = rate;
-		if (this._source) {
-			this._source.playbackRate.value = rate;
-		}
+		this._sources.forEach((_, source) => {
+			source.playbackRate.value = rate;
+		});
 	}
 
 	/**
@@ -130,16 +129,20 @@ export class Noise extends Source<NoiseOptions> {
 	 */
 	protected _start(time?: Time): void {
 		const buffer = _noiseBuffers[this._type];
-		this._source = new ToneBufferSource({
+		const source = new ToneBufferSource({
 			url: buffer,
 			context: this.context,
 			fadeIn: this._fadeIn,
 			fadeOut: this._fadeOut,
 			loop: true,
-			onended: () => this.onstop(this),
+			onended: () => {
+				this._sources.delete(source);
+				this.onstop(this);
+			},
 			playbackRate: this._playbackRate,
 		}).connect(this.output);
-		this._source.start(
+		this._sources.set(source, Infinity);
+		source.start(
 			this.toSeconds(time),
 			Math.random() * (buffer.duration - 0.001)
 		);
@@ -149,10 +152,14 @@ export class Noise extends Source<NoiseOptions> {
 	 * internal stop method
 	 */
 	protected _stop(time?: Time): void {
-		if (this._source) {
-			this._source.stop(this.toSeconds(time));
-			this._source = null;
-		}
+		const computedTime = this.toSeconds(time);
+		this._sources.forEach((stopTime, source) => {
+			// leave the sources which stop before that
+			if (computedTime < stopTime) {
+				this._sources.set(source, computedTime);
+				source.stop(computedTime);
+			}
+		});
 	}
 
 	/**
@@ -163,9 +170,9 @@ export class Noise extends Source<NoiseOptions> {
 	}
 	set fadeIn(time) {
 		this._fadeIn = time;
-		if (this._source) {
-			this._source.fadeIn = this._fadeIn;
-		}
+		this._sources.forEach((_, source) => {
+			source.fadeIn = this._fadeIn;
+		});
 	}
 
 	/**
@@ -176,9 +183,9 @@ export class Noise extends Source<NoiseOptions> {
 	}
 	set fadeOut(time) {
 		this._fadeOut = time;
-		if (this._source) {
-			this._source.fadeOut = this._fadeOut;
-		}
+		this._sources.forEach((_, source) => {
+			source.fadeOut = this._fadeOut;
+		});
 	}
 
 	protected _restart(time?: Time): void {
@@ -192,7 +199,7 @@ export class Noise extends Source<NoiseOptions> {
 	 */
 	dispose(): this {
 		super.dispose();
-		this._source?.disconnect();
+		this._sources.forEach((_, source) => source.disconnect());
 		return this;
 	}
 }
