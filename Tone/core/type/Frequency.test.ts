@@ -153,6 +153,24 @@ describe("FrequencyClass", () => {
 			);
 		});
 
+		it("evaluates samples", () => {
+			return Offline((context) => {
+				// one cycle of N samples has a frequency of sampleRate / N
+				expect(
+					new FrequencyClass(
+						context,
+						`${context.sampleRate / 4}samples`
+					).valueOf()
+				).to.be.closeTo(4, 0.0001);
+				expect(
+					new FrequencyClass(
+						context,
+						`${context.sampleRate * 2}samples`
+					).valueOf()
+				).to.be.closeTo(0.5, 0.0001);
+			});
+		});
+
 		it("evaluates hz", () => {
 			expect(Frequency(48, "hz").valueOf()).to.equal(48);
 			expect(Frequency(480, "hz").valueOf()).to.equal(480);

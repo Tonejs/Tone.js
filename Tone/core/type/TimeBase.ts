@@ -148,8 +148,9 @@ export abstract class TimeBaseClass<
 			},
 			samples: {
 				method: (value) => {
-					return (parseInt(value, 10) /
-						this.context.sampleRate) as Type;
+					return this._secondsToUnits(
+						parseInt(value, 10) / this.context.sampleRate
+					);
 				},
 				regexp: /^(\d+)samples$/,
 			},
