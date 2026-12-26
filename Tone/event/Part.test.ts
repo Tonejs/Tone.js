@@ -30,6 +30,14 @@ describe("Part", () => {
 			});
 		});
 
+		it("can get its values as an object", async () => {
+			await Offline(() => {
+				const part = new Part(noOp, [[0, "C4"]]);
+				expect(part.get().loop).to.equal(false);
+				part.dispose();
+			});
+		});
+
 		it("can pass in arguments in options object", async () => {
 			await Offline(() => {
 				const callback = noOp;
