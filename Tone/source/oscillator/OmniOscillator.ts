@@ -275,9 +275,7 @@ export class OmniOscillator<OscType extends AnyOscillator>
 			this.detune.connect(this._oscillator.detune);
 			this._oscillator.connect(this.output);
 			this._oscillator.onstop = () => this.onstop(this);
-			if (this.state === "started") {
-				this._oscillator.start(now);
-			}
+			this._resume();
 		}
 	}
 

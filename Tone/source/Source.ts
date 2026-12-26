@@ -174,6 +174,27 @@ export abstract class Source<
 	): void;
 
 	/**
+	 * Start the source again after its audio nodes were replaced, and keep the
+	 * starts and stops which are already scheduled.
+	 */
+	protected _resume(): void {
+		const now = this.now();
+		if (this.state === "started") {
+			this._start(now);
+		}
+		// the events of a synced source are scheduled on the Transport
+		if (!this._synced) {
+			this._state.forEachAfter(now, ({ state, time }) => {
+				if (state === "started") {
+					this._start(time);
+				} else {
+					this._stop(time);
+				}
+			});
+		}
+	}
+
+	/**
 	 * Compute the buffer offset to use when the source is started mid-playback.
 	 * @param explicitOffset The buffer-time offset the caller passed to `start()`
 	 * @param transportElapsed Seconds of Transport time that have elapsed since
