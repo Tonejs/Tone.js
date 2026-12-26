@@ -117,6 +117,40 @@ describe("LFO", () => {
 			expect(buffer.value()).to.be.closeTo(1, 0.1);
 		});
 
+		it("keeps its range when the phase or type changes while it runs", async () => {
+			const buffer = await Offline(({ transport }) => {
+				const lfo = new LFO(20, 0, 1).toDestination();
+				lfo.start(0);
+				transport.schedule(() => (lfo.phase = 90), 0.1);
+				transport.schedule(() => (lfo.type = "triangle"), 0.3);
+				transport.start(0);
+			}, 0.5);
+			[0, 0.15, 0.35].forEach((time) => {
+				const period = buffer
+					.toArray()[0]
+					.slice(
+						time * buffer.sampleRate,
+						(time + 0.05) * buffer.sampleRate
+					);
+				expect(Math.min(...period)).to.be.closeTo(0, 0.01);
+				expect(Math.max(...period)).to.be.closeTo(1, 0.01);
+			});
+		});
+
+		it("can set the phase between scheduling the start and stop", async () => {
+			const buffer = await Offline(() => {
+				const lfo = new LFO(20, 0, 1).toDestination();
+				lfo.start(0.1);
+				lfo.stop(0.3);
+				lfo.phase = 90;
+			}, 0.5);
+			expect(buffer.min()).to.be.closeTo(0, 0.01);
+			expect(buffer.max()).to.be.closeTo(1, 0.01);
+			// the value of the new phase before the start and after the stop
+			expect(buffer.getValueAtTime(0.05)).to.be.closeTo(0, 0.01);
+			expect(buffer.getValueAtTime(0.4)).to.be.closeTo(0, 0.01);
+		});
+
 		it("can convert to other units", async () => {
 			const buffer = await Offline(() => {
 				const lfo = new LFO({
