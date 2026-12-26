@@ -936,7 +936,46 @@ describe("Envelope", () => {
 			expect(buffer.getValueAtTime(0.9)).to.be.closeTo(0.5, 0.01);
 		});
 
-		it("ramps down to the velocity when a custom attack curve is retriggered above it", async () => {
+		it("decays directly to sustain when retriggered above the new velocity", async () => {
+			const buffer = await Offline(() => {
+				const env = new Envelope({
+					attack: 0.2,
+					attackCurve: "sine",
+					decay: 0.2,
+					decayCurve: "linear",
+					sustain: 0.5,
+				}).toDestination();
+				env.triggerAttack(0, 0.8);
+				// at t = 0.2, value is at peak 0.8, above new velocity 0.4
+				// should decay straight from 0.8 to 0.4 * 0.5 = 0.2 over decay (0.2s)
+				env.triggerAttack(0.2, 0.4);
+			}, 0.5);
+			expect(buffer.getValueAtTime(0.199)).to.be.closeTo(0.8, 0.01);
+			expect(buffer.getValueAtTime(0.201)).to.be.closeTo(0.8, 0.01);
+			expect(buffer.getValueAtTime(0.3)).to.be.closeTo(0.5, 0.01);
+			expect(buffer.getValueAtTime(0.4)).to.be.closeTo(0.2, 0.01);
+		});
+
+		it("decays using attack duration when decay is 0 and retriggered above the new velocity", async () => {
+			const buffer = await Offline(() => {
+				const env = new Envelope({
+					attack: 0.2,
+					attackCurve: "sine",
+					decay: 0,
+					decayCurve: "linear",
+					sustain: 1,
+				}).toDestination();
+				env.triggerAttack(0, 0.6);
+				env.triggerAttack(0.3, 0.2);
+			}, 0.5);
+			// decay is 0, so falls back to (0.6 - 0.2) * 0.2 = 0.08 seconds
+			expect(buffer.getValueAtTime(0.29)).to.be.closeTo(0.6, 0.01);
+			expect(buffer.getValueAtTime(0.301)).to.be.closeTo(0.6, 0.01);
+			expect(buffer.getValueAtTime(0.34)).to.be.closeTo(0.4, 0.01);
+			expect(buffer.getValueAtTime(0.4)).to.be.closeTo(0.2, 0.01);
+		});
+
+		it("has no discontinuity when retriggered below velocity from 1 with decay 0", async () => {
 			const buffer = await Offline(() => {
 				const env = new Envelope({
 					attack: 0.2,
@@ -944,14 +983,16 @@ describe("Envelope", () => {
 					decay: 0,
 					sustain: 1,
 				}).toDestination();
-				env.triggerAttack(0, 0.6);
+				env.triggerAttack(0, 1);
 				env.triggerAttack(0.3, 0.2);
-			}, 0.5);
-			// the remaining attack is (1 - 0.6) * 0.2 = 0.08 seconds
-			expect(buffer.getValueAtTime(0.29)).to.be.closeTo(0.6, 0.01);
-			expect(buffer.getValueAtTime(0.301)).to.be.closeTo(0.6, 0.01);
-			expect(buffer.getValueAtTime(0.34)).to.be.closeTo(0.4, 0.01);
-			expect(buffer.getValueAtTime(0.4)).to.be.closeTo(0.2, 0.01);
+			}, 0.6);
+			let lastSample = 0;
+			buffer.forEach((sample) => {
+				const diff = Math.abs(lastSample - sample);
+				expect(diff).to.be.lessThan(0.0035);
+				lastSample = sample;
+			});
+			expect(buffer.getValueAtTime(0.5)).to.be.closeTo(0.2, 0.01);
 		});
 
 		it("can use an attack curve with only two values", async () => {

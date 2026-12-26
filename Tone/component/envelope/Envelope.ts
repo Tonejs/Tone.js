@@ -372,6 +372,24 @@ export class Envelope extends ToneAudioNode<EnvelopeOptions> {
 			// the attack is now the remaining time
 			attack = remainingDistance / attackRate;
 		}
+		const maxAttackValue = isArray(this._attackCurve)
+			? Math.max(...this._attackCurve) * velocity
+			: velocity;
+		if (currentValue > maxAttackValue) {
+			// already above the attack peak, decay straight to sustain
+			const decayValue = velocity * this.sustain;
+			const decayDuration =
+				decay || (currentValue - decayValue) * originalAttack;
+			if (decayDuration < this.sampleTime) {
+				this._sig.cancelScheduledValues(time);
+				this._sig.setValueAtTime(decayValue, time);
+			} else if (this._decayCurve === "linear") {
+				this._sig.linearRampTo(decayValue, decayDuration, time);
+			} else {
+				this._sig.targetRampTo(decayValue, decayDuration, time);
+			}
+			return this;
+		}
 		// attack
 		if (attack < this.sampleTime) {
 			this._sig.cancelScheduledValues(time);
@@ -385,23 +403,15 @@ export class Envelope extends ToneAudioNode<EnvelopeOptions> {
 			this._sig.cancelAndHoldAtTime(time);
 			// scale the curve, so that it can be compared to the current value
 			let curve = this._attackCurve.map((value) => value * velocity);
-			if (currentValue > Math.max(...curve)) {
-				// above the whole curve, go straight to the last value
-				curve = [currentValue, curve[curve.length - 1]];
-			} else {
-				// find the starting position in the curve
-				for (let i = 1; i < curve.length; i++) {
-					// the starting index is between the two values
-					if (
-						curve[i - 1] <= currentValue &&
-						currentValue <= curve[i]
-					) {
-						// keep at least two values, to reach the end of the curve
-						curve = curve.slice(Math.min(i, curve.length - 2));
-						// the first value is the current value
-						curve[0] = currentValue;
-						break;
-					}
+			// find the starting position in the curve
+			for (let i = 1; i < curve.length; i++) {
+				// the starting index is between the two values
+				if (curve[i - 1] <= currentValue && currentValue <= curve[i]) {
+					// keep at least two values, to reach the end of the curve
+					curve = curve.slice(Math.min(i, curve.length - 2));
+					// the first value is the current value
+					curve[0] = currentValue;
+					break;
 				}
 			}
 			this._sig.setValueCurveAtTime(curve, time, attack);
