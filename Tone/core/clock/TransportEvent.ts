@@ -84,11 +84,12 @@ export class TransportEvent {
 	/**
 	 * Invoke the event callback.
 	 * @param  time  The AudioContext time in seconds of the event
+	 * @param offset The fraction of this tick already elapsed at the start.
 	 */
-	invoke(time: Seconds): void {
-		if (this.callback) {
+	invoke(time: Seconds, offset: Ticks = 0): void {
+		if (this.callback && this._remainderTime >= offset) {
 			const tickDuration = this.transport.bpm.getDurationOfTicks(1, time);
-			this.callback(time + this._remainderTime * tickDuration);
+			this.callback(time + (this._remainderTime - offset) * tickDuration);
 			if (this._once) {
 				this.transport.clear(this.id);
 			}

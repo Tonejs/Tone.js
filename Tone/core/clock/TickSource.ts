@@ -412,14 +412,31 @@ export class TickSource<
 		let error: Error | null = null;
 
 		if (lastStateEvent?.state === "started") {
-			const origin = this.frequency.getTicksAtTime(lastStateEvent.time);
+			let origin = this.frequency.getTicksAtTime(lastStateEvent.time);
+			const offset = this._tickOffset.get(lastStateEvent.time);
+			// Visit an explicit fractional offset once, then continue on whole ticks.
+			if (
+				offset?.time === lastStateEvent.time &&
+				!Number.isInteger(offset.ticks)
+			) {
+				if (
+					startTime <= lastStateEvent.time &&
+					lastStateEvent.time < endTime
+				) {
+					callback(lastStateEvent.time, offset.ticks);
+					if (this.disposed) {
+						return this;
+					}
+				}
+				origin += Math.ceil(offset.ticks) - offset.ticks;
+			}
 			const endTicks = this.frequency.getTicksAtTime(endTime) - origin;
 			const tick = Math.ceil(
 				this.frequency.getTicksAtTime(
 					Math.max(lastStateEvent.time, startTime)
 				) - origin
 			);
-			for (let t = tick; t < endTicks; t++) {
+			for (let t = Math.max(0, tick); t < endTicks; t++) {
 				const time = this.frequency.getTimeOfTick(origin + t);
 				try {
 					callback(time, Math.round(this.getTicksAtTime(time)));

@@ -552,6 +552,34 @@ describe("Transport", () => {
 	});
 
 	context("schedule", () => {
+		for (const tick of [1000.25, 1000.5, 1000.75, 1000.99]) {
+			it(`fires once at the start time when starting at tick ${tick}`, async () => {
+				const times: number[] = [];
+				await Offline((context) => {
+					const transport = new TransportInstance({ context });
+					const offset = tick / 384; // 120 BPM, 192 PPQ
+					transport.schedule((time) => times.push(time), offset);
+					transport.start(0.01, offset);
+				}, 0.03);
+				expect(times).to.have.length(1);
+				expect(times[0]).to.be.closeTo(0.01, 1e-8);
+			});
+		}
+
+		it("skips earlier events and keeps the next tick aligned", async () => {
+			const times: number[] = [];
+			await Offline((context) => {
+				const transport = new TransportInstance({ context });
+				for (const tick of [10.25, 10.875, 11]) {
+					transport.schedule((time) => times.push(time), tick / 384);
+				}
+				transport.start(0, 10.75 / 384);
+			}, 0.02);
+			expect(times).to.have.length(2);
+			expect(times[0]).to.be.closeTo(0.125 / 384, 1e-8);
+			expect(times[1]).to.be.closeTo(0.25 / 384, 1e-8);
+		});
+
 		it("can schedule an event on the timeline", () => {
 			return Offline((context) => {
 				const transport = new TransportInstance({ context });
