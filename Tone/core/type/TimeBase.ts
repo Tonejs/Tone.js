@@ -121,12 +121,14 @@ export abstract class TimeBaseClass<
 				method: (value: string, dot: string) => {
 					const numericValue = parseInt(value, 10);
 					const scalar = dot === "." ? 1.5 : 1;
+					// scale the beats rather than the result so that the dot
+					// lengthens the note in any unit (e.g. a lower frequency)
 					if (numericValue === 1) {
-						return (this._beatsToUnits(this._getTimeSignature()) *
-							scalar) as Type;
+						return this._beatsToUnits(
+							this._getTimeSignature() * scalar
+						);
 					} else {
-						return (this._beatsToUnits(4 / numericValue) *
-							scalar) as Type;
+						return this._beatsToUnits((4 / numericValue) * scalar);
 					}
 				},
 				regexp: /^(\d+)n(\.?)$/i,
