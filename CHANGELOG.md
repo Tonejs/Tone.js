@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.89](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.90](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,7 @@
 
 ### Bug Fixes
 
+- **OnePoleFilter:** keep the filter stable at high frequencies ([#1588](https://github.com/Tonejs/Tone.js/pull/1588)) (`c6c395c`)
 - **Loop:** apply the mute option passed to the constructor ([#1581](https://github.com/Tonejs/Tone.js/pull/1581)) (`baf9dab`)
 - **OmniOscillator:** apply the mute option passed to the constructor ([#1582](https://github.com/Tonejs/Tone.js/pull/1582)) (`beff118`)
 - **Sequence:** reschedule edits to nested events ([#1566](https://github.com/Tonejs/Tone.js/pull/1566)) (`18ff813`)
