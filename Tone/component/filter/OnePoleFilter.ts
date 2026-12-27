@@ -78,13 +78,13 @@ export class OnePoleFilter extends ToneAudioNode<OnePoleFilterOptions> {
 	private _createFilter() {
 		const oldFilter = this._filter;
 		const freq = this.toFrequency(this._frequency);
-		const t = 1 / (2 * Math.PI * freq);
+		// Above 1 the pole becomes negative and the lowpass boosts high
+		// frequencies. Above 2 the filter is unstable.
+		const a0 = Math.min((2 * Math.PI * freq) / this.context.sampleRate, 1);
+		const b1 = a0 - 1;
 		if (this._type === "lowpass") {
-			const a0 = 1 / (t * this.context.sampleRate);
-			const b1 = a0 - 1;
 			this._filter = this.context.createIIRFilter([a0, 0], [1, b1]);
 		} else {
-			const b1 = 1 / (t * this.context.sampleRate) - 1;
 			this._filter = this.context.createIIRFilter([1, -1], [1, b1]);
 		}
 
