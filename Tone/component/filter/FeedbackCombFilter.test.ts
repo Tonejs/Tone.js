@@ -3,8 +3,11 @@ import { expect } from "chai";
 import { BasicTests } from "../../../test/helper/Basic.js";
 import { Offline } from "../../../test/helper/Offline.js";
 import { PassAudio } from "../../../test/helper/PassAudio.js";
+import { OfflineContext } from "../../core/context/OfflineContext.js";
+import { ToneAudioBuffer } from "../../core/context/ToneAudioBuffer.js";
 import { BitCrusher } from "../../effect/BitCrusher.js";
 import { Signal } from "../../signal/index.js";
+import { ToneBufferSource } from "../../source/buffer/ToneBufferSource.js";
 import { FeedbackCombFilter } from "./FeedbackCombFilter.js";
 
 describe("FeedbackCombFilter", () => {
@@ -72,6 +75,44 @@ describe("FeedbackCombFilter", () => {
 			expect(buffer.getValueAtTime(0.101)).to.equal(1);
 			expect(buffer.getValueAtTime(0.201)).to.equal(0.5);
 			expect(buffer.getValueAtTime(0.301)).to.equal(0.25);
+		});
+
+		it("keeps both channels in step while nothing plays in a native context", async () => {
+			const rawContext = new OfflineAudioContext(2, 44100, 44100);
+			const context = new OfflineContext(rawContext);
+			const noise = Float32Array.from(
+				{ length: 2205 },
+				() => Math.random() * 2 - 1
+			);
+			const url = ToneAudioBuffer.fromArray([noise, noise]);
+			const fbcf = new FeedbackCombFilter({
+				context,
+				delayTime: 0.1,
+				resonance: 0.9,
+			}).toDestination();
+			const play = (time: number) =>
+				new ToneBufferSource({ context, url })
+					.connect(fbcf)
+					.start(time);
+			const first = play(0);
+			// a source is only connected for as long as it plays
+			rawContext.suspend(0.2).then(() => {
+				first.disconnect();
+				rawContext.resume();
+			});
+			rawContext.suspend(0.6).then(() => {
+				play(0.6);
+				rawContext.resume();
+			});
+			const rendered = await context.render();
+			const left = rendered.getChannelData(0);
+			const right = rendered.getChannelData(1);
+			const difference = left.reduce(
+				(max, sample, i) => Math.max(max, Math.abs(sample - right[i])),
+				0
+			);
+			expect(Math.max(...left.subarray(0, 8820))).to.be.greaterThan(0);
+			expect(difference).to.equal(0);
 		});
 	});
 
