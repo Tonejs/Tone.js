@@ -90,8 +90,6 @@ export class PolySynth<
 		midi: MidiNote;
 		voice: Voice;
 		released: boolean;
-		// when releaseAll takes effect, which can be in the future
-		releaseTime: Seconds;
 	}> = [];
 
 	/**
@@ -268,7 +266,6 @@ export class PolySynth<
 					midi: midiNote,
 					voice,
 					released: false,
-					releaseTime: Infinity,
 				});
 				this.log("triggerAttack", note, time);
 			}
@@ -282,8 +279,7 @@ export class PolySynth<
 		notes.forEach((note) => {
 			const midiNote = new MidiClass(this.context, note).toMidi();
 			const event = this._activeVoices.find(
-				({ midi, released, releaseTime }) =>
-					midi === midiNote && !released && time < releaseTime
+				({ midi, released }) => midi === midiNote && !released
 			);
 			if (event) {
 				// trigger release on that note
@@ -296,32 +292,35 @@ export class PolySynth<
 	}
 
 	/**
+	 * Internal method which triggers the release of all active voices
+	 */
+	private _releaseAll(time: Seconds): void {
+		this._activeVoices.forEach((event) => {
+			if (!event.released) {
+				event.voice.triggerRelease(time);
+				event.released = true;
+			}
+		});
+		this.log("releaseAll", time);
+	}
+
+	/**
 	 * Schedule the attack/release events. If the time is in the future, then it should set a timeout
 	 * to wait for just-in-time scheduling
 	 */
-	private _scheduleEvent(
-		type: "attack" | "release",
-		notes: Frequency[],
-		time: Seconds,
-		velocity?: NormalRange
-	): void {
+	private _scheduleEvent(time: Seconds, callback: () => void): void {
 		assert(!this.disposed, "Synth was already disposed");
-		// if the notes are greater than this amount of time in the future, they should be scheduled with setTimeout
+		// if the time is in the future, schedule with setTimeout
 		if (time <= this.now()) {
-			// do it immediately
-			if (type === "attack") {
-				this._triggerAttack(notes, time, velocity);
-			} else {
-				this._triggerRelease(notes, time);
-			}
-		} else {
-			// schedule it to start in the future
-			this.context.setTimeout(() => {
-				if (!this.disposed) {
-					this._scheduleEvent(type, notes, time, velocity);
-				}
-			}, time - this.now());
+			callback();
+			return;
 		}
+
+		this.context.setTimeout(() => {
+			if (!this.disposed) {
+				this._scheduleEvent(time, callback);
+			}
+		}, time - this.now());
 	}
 
 	/**
@@ -339,11 +338,11 @@ export class PolySynth<
 		time?: Time,
 		velocity?: NormalRange
 	): this {
-		if (!Array.isArray(notes)) {
-			notes = [notes];
-		}
+		const noteArray = Array.isArray(notes) ? notes : [notes];
 		const computedTime = this.toSeconds(time);
-		this._scheduleEvent("attack", notes, computedTime, velocity);
+		this._scheduleEvent(computedTime, () =>
+			this._triggerAttack(noteArray, computedTime, velocity)
+		);
 		return this;
 	}
 
@@ -360,11 +359,11 @@ export class PolySynth<
 	 * poly.triggerRelease("F5", "+3");
 	 */
 	triggerRelease(notes: Frequency | Frequency[], time?: Time): this {
-		if (!Array.isArray(notes)) {
-			notes = [notes];
-		}
+		const noteArray = Array.isArray(notes) ? notes : [notes];
 		const computedTime = this.toSeconds(time);
-		this._scheduleEvent("release", notes, computedTime);
+		this._scheduleEvent(computedTime, () =>
+			this._triggerRelease(noteArray, computedTime)
+		);
 		return this;
 	}
 
@@ -463,10 +462,7 @@ export class PolySynth<
 	 */
 	releaseAll(time?: Time): this {
 		const computedTime = this.toSeconds(time);
-		this._activeVoices.forEach((event) => {
-			event.voice.triggerRelease(computedTime);
-			event.releaseTime = Math.min(event.releaseTime, computedTime);
-		});
+		this._scheduleEvent(computedTime, () => this._releaseAll(computedTime));
 		return this;
 	}
 

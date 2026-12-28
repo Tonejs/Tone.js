@@ -302,6 +302,34 @@ describe("PolySynth", () => {
 			}, 1);
 			expect(buffer.getTimeOfLastSound()).to.be.closeTo(0.3, 0.02);
 		});
+
+		it("releases a future scheduled note with a future releaseAll", async () => {
+			const buffer = await Offline(() => {
+				const synth = new PolySynth(Synth, {
+					envelope: {
+						release: 0.1,
+					},
+				}).toDestination();
+				synth.triggerAttack("C4", 0.2);
+				synth.releaseAll(0.5);
+			}, 1);
+			expect(buffer.getTimeOfFirstSound()).to.be.closeTo(0.2, 0.02);
+			expect(buffer.getTimeOfLastSound()).to.be.closeTo(0.6, 0.02);
+		});
+
+		it("does not extend an already-releasing voice when releaseAll is called", async () => {
+			const buffer = await Offline(() => {
+				const synth = new PolySynth(Synth, {
+					envelope: {
+						release: 0.5,
+					},
+				}).toDestination();
+				synth.triggerAttack("C4", 0);
+				synth.triggerRelease("C4", 0.1);
+				synth.releaseAll(0.2);
+			}, 1);
+			expect(buffer.getTimeOfLastSound()).to.be.closeTo(0.6, 0.02);
+		});
 	});
 
 	context("Transport sync", () => {
