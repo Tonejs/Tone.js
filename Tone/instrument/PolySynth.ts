@@ -308,7 +308,7 @@ export class PolySynth<
 	 * Schedule the attack/release events. If the time is in the future, then it should set a timeout
 	 * to wait for just-in-time scheduling
 	 */
-	private _scheduleEvent(time: Seconds, callback: () => void): void {
+	private _scheduleEvent(callback: () => void, time: Seconds): void {
 		assert(!this.disposed, "Synth was already disposed");
 		// if the time is in the future, schedule with setTimeout
 		if (time <= this.now()) {
@@ -318,7 +318,7 @@ export class PolySynth<
 
 		this.context.setTimeout(() => {
 			if (!this.disposed) {
-				this._scheduleEvent(time, callback);
+				this._scheduleEvent(callback, time);
 			}
 		}, time - this.now());
 	}
@@ -340,8 +340,9 @@ export class PolySynth<
 	): this {
 		const noteArray = Array.isArray(notes) ? notes : [notes];
 		const computedTime = this.toSeconds(time);
-		this._scheduleEvent(computedTime, () =>
-			this._triggerAttack(noteArray, computedTime, velocity)
+		this._scheduleEvent(
+			() => this._triggerAttack(noteArray, computedTime, velocity),
+			computedTime
 		);
 		return this;
 	}
@@ -361,8 +362,9 @@ export class PolySynth<
 	triggerRelease(notes: Frequency | Frequency[], time?: Time): this {
 		const noteArray = Array.isArray(notes) ? notes : [notes];
 		const computedTime = this.toSeconds(time);
-		this._scheduleEvent(computedTime, () =>
-			this._triggerRelease(noteArray, computedTime)
+		this._scheduleEvent(
+			() => this._triggerRelease(noteArray, computedTime),
+			computedTime
 		);
 		return this;
 	}
@@ -462,7 +464,7 @@ export class PolySynth<
 	 */
 	releaseAll(time?: Time): this {
 		const computedTime = this.toSeconds(time);
-		this._scheduleEvent(computedTime, () => this._releaseAll(computedTime));
+		this._scheduleEvent(() => this._releaseAll(computedTime), computedTime);
 		return this;
 	}
 
