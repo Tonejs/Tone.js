@@ -283,6 +283,22 @@ describe("Timeline", () => {
 		sched.dispose();
 	});
 
+	it("removes the events visited by forEachFrom in order", () => {
+		const sched = new Timeline<TimelineNameEvent>();
+		const first = { time: 1, name: "A" };
+		const second = { time: 2, name: "B" };
+		const third = { time: 2, name: "C" };
+		const last = { time: 3, name: "D" };
+		sched.add(first).add(last).add(second).add(third);
+
+		// A time just past the tick must keep both events on that tick.
+		expect(sched.removeFrom(2 + 1e-7)).to.deep.equal([last]);
+		expect(sched.removeFrom(2)).to.deep.equal([second, third]);
+		expect(sched.length).to.equal(1);
+		expect(sched.get(3)).to.equal(first);
+		sched.dispose();
+	});
+
 	it("can cancel items after the given time", () => {
 		const sched = new Timeline();
 		for (let i = 0; i < 100; i++) {

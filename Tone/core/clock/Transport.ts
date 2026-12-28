@@ -360,10 +360,14 @@ export class TransportInstance
 		if (this._scheduledEvents.hasOwnProperty(eventId)) {
 			const item = this._scheduledEvents[eventId.toString()];
 			item.timeline.remove(item.event);
-			item.event.dispose();
-			delete this._scheduledEvents[eventId.toString()];
+			this._disposeEvent(item.event);
 		}
 		return this;
+	}
+
+	private _disposeEvent(event: TransportEvent): void {
+		event.dispose();
+		delete this._scheduledEvents[event.id.toString()];
 	}
 
 	/**
@@ -391,9 +395,9 @@ export class TransportInstance
 	 */
 	cancel(after: TransportTime = 0): this {
 		const computedAfter = this.toTicks(after);
-		this._timeline.forEachFrom(computedAfter, (event) =>
-			this.clear(event.id)
-		);
+		for (const event of this._timeline.removeFrom(computedAfter)) {
+			this._disposeEvent(event);
+		}
 		this._repeatedEvents.forEachFrom(computedAfter, (event) =>
 			this.clear(event.id)
 		);

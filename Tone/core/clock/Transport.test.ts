@@ -611,6 +611,21 @@ describe("Transport", () => {
 			});
 		});
 
+		it("cancels the remaining callbacks on the current tick and later ticks", async () => {
+			const calls: string[] = [];
+			await Offline(({ transport }) => {
+				transport.schedule(() => calls.push("before"), 0);
+				transport.scheduleOnce(() => {
+					calls.push("cancel");
+					transport.cancel(0.125);
+				}, 0.125);
+				transport.schedule(() => calls.push("same tick"), 0.125);
+				transport.scheduleOnce(() => calls.push("later"), 0.25);
+				transport.start(0);
+			}, 0.3);
+			expect(calls).to.deep.equal(["before", "cancel"]);
+		});
+
 		it("can cancel the timeline of scheduleOnce object", () => {
 			return Offline((context) => {
 				const transport = new TransportInstance({ context });
