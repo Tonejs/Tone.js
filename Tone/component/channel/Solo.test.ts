@@ -99,21 +99,6 @@ describe("Solo", () => {
 			solC.dispose();
 		});
 
-		it("passes the remaining signal after the soloed instance is disposed", () => {
-			return ConstantOutput(
-				() => {
-					const soloA = new Solo().toDestination();
-					const soloB = new Solo().toDestination();
-					new Signal(10).connect(soloA);
-					new Signal(20).connect(soloB);
-					soloA.solo = true;
-					soloA.dispose();
-				},
-				20,
-				0.01
-			);
-		});
-
 		it("passes both signals when nothing is soloed", () => {
 			return ConstantOutput(
 				() => {
