@@ -611,6 +611,26 @@ describe("Transport", () => {
 			});
 		});
 
+		it("distinguishes cancellation at a tick from just after it", async () => {
+			const tick = 0.125;
+			const run = async (after: number) => {
+				const calls: string[] = [];
+				await Offline(({ transport }) => {
+					transport.schedule(() => calls.push("scheduled"), tick);
+					transport.scheduleOnce(() => calls.push("once"), tick);
+					transport.schedule(() => calls.push("later"), 0.25);
+					transport.cancel(after);
+					transport.start(0);
+				}, 0.3);
+				return calls;
+			};
+
+			// At the default tempo and PPQ, 1 ns is less than 1e-6 ticks.
+			expect(await run(tick - 1e-9)).to.deep.equal([]);
+			expect(await run(tick)).to.deep.equal([]);
+			expect(await run(tick + 1e-9)).to.deep.equal(["scheduled", "once"]);
+		});
+
 		it("cancels the remaining callbacks on the current tick and later ticks", async () => {
 			const calls: string[] = [];
 			await Offline(({ transport }) => {

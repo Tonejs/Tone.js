@@ -429,6 +429,7 @@ export class Timeline<GenericEvent extends TimelineEvent> extends Tone {
 
 	/**
 	 * Remove and return the events that forEachFrom would visit, in order.
+	 * @internal
 	 */
 	removeFrom(time: number): GenericEvent[] {
 		return this._timeline.splice(this._fromIndex(time));
