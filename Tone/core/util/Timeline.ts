@@ -423,14 +423,25 @@ export class Timeline<GenericEvent extends TimelineEvent> extends Tone {
 	 * @param  callback The callback to invoke with every item
 	 */
 	forEachFrom(time: number, callback: (event: GenericEvent) => void): this {
-		// iterate over the items in reverse so that removing an item doesn't break things
+		this._iterate(callback, this._fromIndex(time));
+		return this;
+	}
+
+	/**
+	 * Remove and return the events that forEachFrom would visit, in order.
+	 * @internal
+	 */
+	removeFrom(time: number): GenericEvent[] {
+		return this._timeline.splice(this._fromIndex(time));
+	}
+
+	private _fromIndex(time: number): number {
 		let lowerBound = this._search(time);
 		// work backwards until the event time is less than time
 		while (lowerBound >= 0 && this._timeline[lowerBound].time >= time) {
 			lowerBound--;
 		}
-		this._iterate(callback, lowerBound + 1);
-		return this;
+		return lowerBound + 1;
 	}
 
 	/**
