@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.91](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.92](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,7 @@
 
 ### Bug Fixes
 
+- **ToneAudioWorklet:** keep the channel count fixed in native contexts ([#1591](https://github.com/Tonejs/Tone.js/pull/1591)) (`734c227`)
 - **ToneEvent:** don't throw in get() when value is null ([#1587](https://github.com/Tonejs/Tone.js/pull/1587)) (`6ee5349`)
 - **OnePoleFilter:** keep the filter stable at high frequencies ([#1588](https://github.com/Tonejs/Tone.js/pull/1588)) (`c6c395c`)
 - **Loop:** apply the mute option passed to the constructor ([#1581](https://github.com/Tonejs/Tone.js/pull/1581)) (`baf9dab`)
