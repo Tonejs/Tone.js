@@ -306,10 +306,11 @@ describe("TickSource", () => {
 			const source = new TickSource(4);
 			source.start(0.2).pause(2).start(3.5).stop(5);
 			let iterations = 0;
+			// paused at 7.2 ticks (t=2), so tick 8 lands 0.8 ticks (0.2s) after resume at t=3.7
 			const expectedTimes = [
-				1.2, 1.45, 1.7, 1.95, 3.5, 3.75, 4, 4.25, 4.5, 4.75,
+				1.2, 1.45, 1.7, 1.95, 3.7, 3.95, 4.2, 4.45, 4.7, 4.95,
 			];
-			const expectedTicks = [4, 5, 6, 7, 7, 8, 9, 10, 11, 12];
+			const expectedTicks = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 			source.forEachTickBetween(1, 7, (time, ticks) => {
 				expect(time).to.be.closeTo(expectedTimes[iterations], 0.001);
 				expect(ticks).to.equal(expectedTicks[iterations]);
@@ -384,15 +385,46 @@ describe("TickSource", () => {
 			const source = new TickSource(1);
 			source.start(0.5).pause(2).start(3);
 			let iterations = 0;
+			// paused at 1.5 ticks (t=2), so tick 2 lands 0.5 ticks (0.5s) after resume at t=3.5
 			const expectedTicks = [0, 1, 2];
-			const expectedTimes = [0.5, 1.5, 3];
-			source.forEachTickBetween(0, 3.1, (time, ticks) => {
+			const expectedTimes = [0.5, 1.5, 3.5];
+			source.forEachTickBetween(0, 3.6, (time, ticks) => {
 				expect(time).to.be.closeTo(expectedTimes[iterations], 0.001);
 				expect(ticks).to.equal(expectedTicks[iterations]);
 				iterations++;
 			});
 			expect(iterations).to.equal(expectedTicks.length);
 			source.dispose();
+		});
+
+		it("does not duplicate ticks or shift phase when pausing between whole ticks", () => {
+			for (const pauseFraction of [0.25, 0.75]) {
+				const source = new TickSource(10);
+				// pause at 3 + pauseFraction ticks, resume 0.5s later
+				const pauseTime = (3 + pauseFraction) / 10;
+				const resumeTime = pauseTime + 0.5;
+				const expectedTick4Time = resumeTime + (1 - pauseFraction) / 10;
+				source.start(0).pause(pauseTime).start(resumeTime);
+
+				const firedTicks: number[] = [];
+				const firedTimes: number[] = [];
+				source.forEachTickBetween(
+					0,
+					expectedTick4Time + 0.25,
+					(time, tick) => {
+						firedTimes.push(time);
+						firedTicks.push(tick);
+					}
+				);
+
+				expect(firedTicks).to.deep.equal([0, 1, 2, 3, 4, 5, 6]);
+				expect(firedTimes[4]).to.be.closeTo(expectedTick4Time, 1e-6);
+				expect(firedTimes[5]).to.be.closeTo(
+					expectedTick4Time + 0.1,
+					1e-6
+				);
+				source.dispose();
+			}
 		});
 
 		it("handles start and stop", () => {

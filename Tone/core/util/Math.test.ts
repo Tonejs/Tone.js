@@ -1,6 +1,6 @@
 import { expect } from "chai";
 
-import { EQ, floor, GT, GTE, LT, LTE, mod } from "./Math.js";
+import { ceil, EQ, floor, GT, GTE, LT, LTE, mod } from "./Math.js";
 
 describe("Math", () => {
 	context("comparisons", () => {
@@ -47,6 +47,21 @@ describe("Math", () => {
 			expect(floor(447.99999999999994)).to.equal(448);
 			expect(floor(1 - 1e-7)).to.equal(1);
 			expect(floor(-1e-14)).to.equal(0);
+		});
+	});
+
+	context("ceil", () => {
+		it("behaves like Math.ceil for normal values", () => {
+			expect(ceil(0)).to.equal(0);
+			expect(ceil(3.2)).to.equal(4);
+			expect(ceil(3.0001)).to.equal(4);
+			expect(ceil(-0.5)).to.equal(-0);
+		});
+
+		it("snaps values within EPSILON above an integer down to that integer", () => {
+			expect(ceil(3.000000000000001)).to.equal(3);
+			expect(ceil(1 + 1e-7)).to.equal(1);
+			expect(ceil(1e-14)).to.equal(0);
 		});
 	});
 });

@@ -65,3 +65,11 @@ export function clamp(value: number, min: number, max: number): number {
 export function floor(value: number): number {
 	return Math.floor(value + EPSILON);
 }
+
+/**
+ * Like Math.ceil, but a value within EPSILON above an integer ceils to
+ * that integer.
+ */
+export function ceil(value: number): number {
+	return Math.ceil(value - EPSILON);
+}

@@ -1,7 +1,7 @@
 import { BaseContext } from "../context/BaseContext.js";
 import { TicksClass } from "../type/Ticks.js";
 import { Seconds, Ticks, Time } from "../type/Units.js";
-import { GT, LT } from "../util/Math.js";
+import { ceil, GT, LT } from "../util/Math.js";
 import type { TransportInstance as Transport } from "./Transport.js";
 import { TransportEvent, TransportEventOptions } from "./TransportEvent.js";
 
@@ -36,9 +36,9 @@ export class TransportRepeatEvent extends TransportEvent {
 	private _nextId = -1;
 
 	/**
-	 * The time of the next event
+	 * The index of the next repeat event to schedule
 	 */
-	private _nextTick = this.time;
+	private _nextStep = 0;
 
 	/**
 	 * a reference to the bound start method
@@ -63,7 +63,6 @@ export class TransportRepeatEvent extends TransportEvent {
 
 		this.duration = options.duration;
 		this._interval = options.interval;
-		this._nextTick = options.time;
 		this.transport.on("start", this._boundRestart);
 		this.transport.on("loopStart", this._boundRestart);
 		this.transport.on("ticks", this._boundRestart);
@@ -92,13 +91,20 @@ export class TransportRepeatEvent extends TransportEvent {
 	}
 
 	/**
-	 * Create an event on the transport on the nextTick
+	 * Compute the tick time of a repeat step without cumulative drift
 	 */
-	private _createEvent(): number {
-		if (LT(this._nextTick, this.floatTime + this.duration)) {
+	private _tickAtStep(step: number): Ticks {
+		return this._floatTime + step * this._interval;
+	}
+
+	/**
+	 * Create an event on the transport at the given tick
+	 */
+	private _createEvent(tick: Ticks): number {
+		if (LT(tick, this._floatTime + this.duration)) {
 			return this.transport.scheduleOnce(
 				this.invoke.bind(this),
-				new TicksClass(this.context, this._nextTick)
+				new TicksClass(this.context, tick)
 			);
 		}
 		return -1;
@@ -108,15 +114,14 @@ export class TransportRepeatEvent extends TransportEvent {
 	 * Push more events onto the timeline to keep up with the position of the timeline
 	 */
 	private _createEvents(): void {
+		const nextTick = this._tickAtStep(this._nextStep + 1);
 		// if the next tick is within the bounds set by "duration"
-		if (
-			LT(this._nextTick + this._interval, this.floatTime + this.duration)
-		) {
-			this._nextTick += this._interval;
+		if (LT(nextTick, this._floatTime + this.duration)) {
+			this._nextStep += 1;
 			this._currentId = this._nextId;
 			this._nextId = this.transport.scheduleOnce(
 				this.invoke.bind(this),
-				new TicksClass(this.context, this._nextTick)
+				new TicksClass(this.context, nextTick)
 			);
 		}
 	}
@@ -128,18 +133,15 @@ export class TransportRepeatEvent extends TransportEvent {
 		this.transport.clear(this._currentId);
 		this.transport.clear(this._nextId);
 		// start at the first event
-		this._nextTick = this.floatTime;
+		this._nextStep = 0;
 		const ticks = this.transport.getTicksAtTime(time);
-		if (GT(ticks, this.time)) {
+		if (GT(ticks, this._floatTime)) {
 			// the event is not being scheduled from the beginning and should be offset
-			this._nextTick =
-				this.floatTime +
-				Math.ceil((ticks - this.floatTime) / this._interval) *
-					this._interval;
+			this._nextStep = ceil((ticks - this._floatTime) / this._interval);
 		}
-		this._currentId = this._createEvent();
-		this._nextTick += this._interval;
-		this._nextId = this._createEvent();
+		this._currentId = this._createEvent(this._tickAtStep(this._nextStep));
+		this._nextStep += 1;
+		this._nextId = this._createEvent(this._tickAtStep(this._nextStep));
 	}
 
 	/**
