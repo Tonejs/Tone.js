@@ -177,6 +177,21 @@ describe("TransportTimeClass", () => {
 				).to.be.closeTo(192, 1e-6);
 			});
 		});
+
+		it("returns 0 for quantized expressions when the transport is stopped after a prior offset", () => {
+			return Offline((context) => {
+				const transport = context.transport;
+				transport.start(0, 1).stop(0.1);
+				return atTime(0.2, () => {
+					expect(
+						new TransportTimeClass(context, "@4n").toTicks()
+					).to.equal(0);
+					expect(
+						new TransportTimeClass(context, "@4n").valueOf()
+					).to.equal(0);
+				});
+			}, 0.3);
+		});
 	});
 
 	context("Operators", () => {

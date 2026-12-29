@@ -378,7 +378,9 @@ export class TickSource<
 		const event = this._state.get(before) as StateTimelineEvent;
 		const startTime = Math.max(offset.time, event.time);
 		const absoluteTicks =
-			this.frequency.getTicksAtTime(startTime) + tick - offset.ticks;
+			this.frequency.getTicksAtTime(startTime) +
+			tick -
+			this.getTicksAtTime(startTime);
 		return this.frequency.getTimeOfTick(absoluteTicks);
 	}
 
@@ -438,7 +440,11 @@ export class TickSource<
 					activeOffset.time < endTime
 				) {
 					callback(activeOffset.time, activeOffset.ticks);
-					if (this.disposed) {
+					if (
+						this.disposed ||
+						this._state.getValueAtTime(activeOffset.time) !==
+							"started"
+					) {
 						return this;
 					}
 				}
@@ -448,30 +454,36 @@ export class TickSource<
 					this.getTicksAtTime(lastStateEvent.time)
 				);
 			}
-			const endTicks = this.frequency.getTicksAtTime(endTime);
+			let endTicks = this.frequency.getTicksAtTime(endTime);
 			let step = Math.max(
 				0,
 				ceil(this.frequency.getTicksAtTime(segmentStart) - origin)
 			);
 			while (LT(step, endTicks - origin)) {
 				const time = this.frequency.getTimeOfTick(origin + step);
+				if (this._state.getValueAtTime(time) !== "started") {
+					break;
+				}
 				try {
 					callback(time, Math.round(this.getTicksAtTime(time)));
 				} catch (e) {
 					error = e as Error;
 					break;
 				}
-				if (this.disposed) {
+				if (
+					this.disposed ||
+					this._state.getValueAtTime(time) !== "started"
+				) {
 					break;
 				}
+				endTicks = this.frequency.getTicksAtTime(endTime);
 				// If the callback jumped ticks (e.g. a fractional loopStart),
 				// realign `origin` to the first whole tick strictly after `time`.
 				const currentOffset = this._tickOffset.get(time);
 				if (
 					currentOffset &&
 					currentOffset !== activeOffset &&
-					currentOffset.time >= lastStateEvent.time &&
-					this._state.getValueAtTime(time) === "started"
+					currentOffset.time >= lastStateEvent.time
 				) {
 					activeOffset = currentOffset;
 					const ticksToNextWhole =
