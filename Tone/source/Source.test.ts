@@ -288,6 +288,20 @@ describe("Source", () => {
 			}, 0.1);
 		});
 
+		it("does not double-start when transport starts at the source's start time at non-120 bpm", async () => {
+			const buffer = await Offline(({ transport }) => {
+				transport.bpm.value = 100;
+				const ones = ToneAudioBuffer.fromArray(
+					new Float32Array(4096).fill(1)
+				);
+				const player = new Player(ones).toDestination();
+				player.sync().start(0.7);
+				transport.start(0.01, 0.7);
+			}, 0.05);
+			// If double-started, the two overlapping buffers would sum to 2.
+			expect(buffer.getValueAtTime(0.02)).to.be.closeTo(1, 0.01);
+		});
+
 		it("can sync its start to the transport after a delay", () => {
 			return Offline(({ transport }) => {
 				const source = new Oscillator();

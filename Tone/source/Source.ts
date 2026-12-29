@@ -12,7 +12,7 @@ import { Decibels, Seconds, Time } from "../core/type/Units.js";
 import { assert, assertContextRunning } from "../core/util/Debug.js";
 import { defaultArg } from "../core/util/Defaults.js";
 import { noOp, readOnly } from "../core/util/Interface.js";
-import { GT } from "../core/util/Math.js";
+import { GT, LTE } from "../core/util/Math.js";
 import {
 	BasicPlaybackState,
 	StateTimeline,
@@ -338,7 +338,7 @@ export abstract class Source<
 					if (
 						stateEvent &&
 						stateEvent.state === "started" &&
-						stateEvent.time !== offset
+						GT(offset, stateEvent.time)
 					) {
 						// get the offset
 						const startOffset =
@@ -348,7 +348,7 @@ export abstract class Source<
 							duration =
 								this.toSeconds(stateEvent.duration) -
 								startOffset;
-							if (duration <= 0) {
+							if (LTE(duration, 0)) {
 								return;
 							}
 						}
