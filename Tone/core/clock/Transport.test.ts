@@ -821,6 +821,65 @@ describe("Transport", () => {
 			expect(keptFired[0]).to.be.closeTo(38.1 / 384, 0.005);
 		});
 
+		it("keeps active scheduleRepeat events started before after when cancelling while running", async () => {
+			const keptFired: number[] = [];
+			const cancelledFired: number[] = [];
+			await Offline(({ transport }) => {
+				transport.scheduleRepeat(
+					(time) => keptFired.push(time),
+					0.05,
+					0
+				);
+				transport.schedule((time) => cancelledFired.push(time), 0.2);
+				transport.start(0);
+				return atTime(0.08, () => {
+					transport.cancel(0.15);
+				});
+			}, 0.27);
+			expect(cancelledFired).to.deep.equal([]);
+			expect(keptFired).to.have.lengthOf(6);
+		});
+
+		it("updates clock ticks before emitting 'ticks' and allows seeking when paused mid-tick", () => {
+			return Offline(({ transport }) => {
+				let observedTicks = -1;
+				transport.on("ticks", () => {
+					observedTicks = transport.getTicksAtTime(transport.now());
+				});
+				transport.ticks = 500;
+				expect(observedTicks).to.equal(500);
+
+				// Paused mid-tick at 0.5: setting ticks = 1 should not no-op even
+				// though Math.ceil(0.5) === 1.
+				transport.setTicksAtTime(0.5, 0);
+				observedTicks = -1;
+				transport.ticks = 1;
+				expect(observedTicks).to.equal(1);
+				expect(transport.getTicksAtTime(0)).to.equal(1);
+			});
+		});
+
+		it("preserves fractional tick precision in loopStart and loopEnd getters", () => {
+			return Offline(({ transport }) => {
+				transport.bpm.value = 123;
+				transport.loopStart = 0.5;
+				transport.loopEnd = 1.5;
+				expect(transport.loopStart).to.be.closeTo(0.5, 1e-6);
+				expect(transport.loopEnd).to.be.closeTo(1.5, 1e-6);
+			});
+		});
+
+		it("does not scale repeat step epsilon for long intervals", async () => {
+			const fired: number[] = [];
+			await Offline(({ transport }) => {
+				// 16m = 12288 ticks; starting 0.01 ticks past 0 should not snap back
+				// to step 0 or leak a duplicate event.
+				transport.scheduleRepeat((time) => fired.push(time), "16m", 0);
+				transport.start(0, 0.01 / 384);
+			}, 0.1);
+			expect(fired).to.deep.equal([]);
+		});
+
 		it("cancels an event on a tick boundary when after converts just under it", async () => {
 			const fired: string[] = [];
 			await Offline(({ transport }) => {
