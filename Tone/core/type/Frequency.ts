@@ -2,6 +2,7 @@ import { getContext } from "../Global.js";
 import { floor } from "../util/Math.js";
 import { intervalToFrequencyRatio, mtof } from "./Conversions.js";
 import { ftom, getA4, setA4 } from "./Conversions.js";
+import { noteRegexp } from "./NoteUnits.js";
 import { TimeClass } from "./Time.js";
 import {
 	TimeBaseClass,
@@ -67,7 +68,7 @@ export class FrequencyClass<Type extends number = Hertz> extends TimeClass<
 				},
 			},
 			note: {
-				regexp: /^([a-g]{1}(?:b|#|♭|♯|##|x|bb|###|#x|x#|bbb)?)(-?[0-9]+)/i,
+				regexp: noteRegexp,
 				method(
 					this: TimeBaseClass<any, any>,
 					pitch: string,
