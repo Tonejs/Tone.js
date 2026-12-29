@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.112](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.114](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,8 @@
 
 ### Bug Fixes
 
+- **TypeCheck:** isNote accepts the accidentals Frequency parses, rejects trailing junk ([#1606](https://github.com/Tonejs/Tone.js/pull/1606)) (`b7b2e6e`)
+- **clock:** fix Transport and TickSource pause, callback, cancel, and repeat edge cases ([#1609](https://github.com/Tonejs/Tone.js/pull/1609)) (`c63be63`)
 - **clock:** use epsilon ceil consistently across clock and transport ticks ([#1602](https://github.com/Tonejs/Tone.js/pull/1602)) (`6b0f191`)
 - **core:** clean up remaining floating-point edge cases in Time, Clock, Transport, and Timeline ([#1608](https://github.com/Tonejs/Tone.js/pull/1608)) (`4b8d146`)
 - **Part:** use epsilon comparisons for remove and loop boundaries ([#1603](https://github.com/Tonejs/Tone.js/pull/1603)) (`45487b1`)

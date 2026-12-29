@@ -1,7 +1,7 @@
 import { BaseContext } from "../context/BaseContext.js";
 import { TicksClass } from "../type/Ticks.js";
 import { Seconds, Ticks, Time } from "../type/Units.js";
-import { ceil, GT, LT } from "../util/Math.js";
+import { GT, GTE, LT } from "../util/Math.js";
 import type { TransportInstance as Transport } from "./Transport.js";
 import { TransportEvent, TransportEventOptions } from "./TransportEvent.js";
 
@@ -68,6 +68,13 @@ export class TransportRepeatEvent extends TransportEvent {
 		this.transport.on("ticks", this._boundRestart);
 		this.context = this.transport.context;
 		this._restart();
+	}
+
+	/**
+	 * The IDs of the currently scheduled occurrences on the Transport timeline.
+	 */
+	get scheduledIds(): number[] {
+		return [this._currentId, this._nextId];
 	}
 
 	static getDefaults(): TransportRepeatEventOptions {
@@ -137,7 +144,16 @@ export class TransportRepeatEvent extends TransportEvent {
 		const ticks = this.transport.getTicksAtTime(time);
 		if (GT(ticks, this._floatTime)) {
 			// the event is not being scheduled from the beginning and should be offset
-			this._nextStep = ceil((ticks - this._floatTime) / this._interval);
+			this._nextStep = Math.ceil(
+				(ticks - this._floatTime) / this._interval
+			);
+			// Apply epsilon tolerance in tick units so large intervals don't scale EPSILON.
+			if (
+				this._nextStep > 0 &&
+				GTE(this._tickAtStep(this._nextStep - 1), ticks)
+			) {
+				this._nextStep -= 1;
+			}
 		}
 		this._currentId = this._createEvent(this._tickAtStep(this._nextStep));
 		this._nextStep += 1;

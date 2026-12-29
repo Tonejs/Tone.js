@@ -38,6 +38,9 @@ export class TransportTimeClass<
 		}
 		const matched = this._matchExpression();
 		if (matched?.unit === "quantize") {
+			if (transport.state !== "started") {
+				return 0;
+			}
 			return transport.getTicksAtTime(
 				transport.nextSubdivision(matched.captures[0])
 			);
@@ -72,6 +75,9 @@ export class TransportTimeClass<
 		// instead of AudioContext time.
 		expressions.quantize = {
 			method: (capture: string): Type => {
+				if (this.context.transport.state !== "started") {
+					return 0 as Type;
+				}
 				const nextSubdivisionAudioTime =
 					this.context.transport.nextSubdivision(capture);
 				return this._getTransportTimeAt(nextSubdivisionAudioTime);
