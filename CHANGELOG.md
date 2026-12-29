@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.100](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.101](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
