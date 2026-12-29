@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.107](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.108](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,9 @@
 
 ### Bug Fixes
 
+- **Part:** use epsilon comparisons for remove and loop boundaries ([#1603](https://github.com/Tonejs/Tone.js/pull/1603)) (`45487b1`)
+- **Transport:** use epsilon modulo in nextSubdivision ([#1601](https://github.com/Tonejs/Tone.js/pull/1601)) (`71fd088`)
+- **TransportRepeatEvent:** avoid adding sub-tick remainder twice on invoke ([#1600](https://github.com/Tonejs/Tone.js/pull/1600)) (`587646f`)
 - **TickParam:** guard quadratic solver against float rounding in getTimeOfTick ([#1599](https://github.com/Tonejs/Tone.js/pull/1599)) (`5ce271c`)
 - **TimeBase:** convert "samples" values to the class's units ([#1574](https://github.com/Tonejs/Tone.js/pull/1574)) (`0d3f5a5`)
 - **Transport:** cancel events at or after fractional tick times ([#1597](https://github.com/Tonejs/Tone.js/pull/1597)) (`2f4720e`)
