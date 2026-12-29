@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.110](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.111](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,7 @@
 
 ### Bug Fixes
 
+- **core:** clean up remaining floating-point edge cases in Time, Clock, Transport, and Timeline ([#1608](https://github.com/Tonejs/Tone.js/pull/1608)) (`4b8d146`)
 - **Part:** use epsilon comparisons for remove and loop boundaries ([#1603](https://github.com/Tonejs/Tone.js/pull/1603)) (`45487b1`)
 - **Transport:** use epsilon modulo in nextSubdivision ([#1601](https://github.com/Tonejs/Tone.js/pull/1601)) (`71fd088`)
 - **TransportRepeatEvent:** avoid adding sub-tick remainder twice on invoke ([#1600](https://github.com/Tonejs/Tone.js/pull/1600)) (`587646f`)
