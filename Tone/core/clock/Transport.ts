@@ -32,7 +32,7 @@ import { optionsFromArguments } from "../util/Defaults.js";
 import { Emitter } from "../util/Emitter.js";
 import { readOnly, writable } from "../util/Interface.js";
 import { IntervalTimeline } from "../util/IntervalTimeline.js";
-import { floor, GTE } from "../util/Math.js";
+import { floor, GTE, mod } from "../util/Math.js";
 import { Timeline } from "../util/Timeline.js";
 import { isArray, isDefined } from "../util/TypeCheck.js";
 import { Clock } from "./Clock.js";
@@ -740,7 +740,7 @@ export class TransportInstance
 			const now = this.now();
 			// the remainder of the current ticks and the subdivision
 			const transportPos = this.getTicksAtTime(now);
-			const remainingTicks = subdivision - (transportPos % subdivision);
+			const remainingTicks = subdivision - mod(transportPos, subdivision);
 			return this._clock.nextTickTime(remainingTicks, now);
 		}
 	}
