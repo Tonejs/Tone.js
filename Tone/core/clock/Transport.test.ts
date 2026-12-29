@@ -599,6 +599,78 @@ describe("Transport", () => {
 	});
 
 	context("schedule", () => {
+		for (const tick of [1000.25, 1000.5, 1000.75, 1000.99]) {
+			it(`fires once at the start time when starting at tick ${tick}`, async () => {
+				const times: number[] = [];
+				await Offline((context) => {
+					const transport = new TransportInstance({ context });
+					const offset = tick / 384; // 120 BPM, 192 PPQ
+					transport.schedule((time) => times.push(time), offset);
+					transport.start(0.01, offset);
+				}, 0.03);
+				expect(times).to.have.length(1);
+				expect(times[0]).to.be.closeTo(0.01, 1e-8);
+			});
+		}
+
+		it("skips earlier events and keeps the next tick aligned", async () => {
+			const times: number[] = [];
+			await Offline((context) => {
+				const transport = new TransportInstance({ context });
+				for (const tick of [10.25, 10.875, 11]) {
+					transport.schedule((time) => times.push(time), tick / 384);
+				}
+				transport.start(0, 10.75 / 384);
+			}, 0.02);
+			expect(times).to.have.length(2);
+			expect(times[0]).to.be.closeTo(0.125 / 384, 1e-8);
+			expect(times[1]).to.be.closeTo(0.25 / 384, 1e-8);
+		});
+
+		it("fires once when starting at a float-drifted tick boundary or fractional offset at 90 bpm", async () => {
+			const boundaryTimes: number[] = [];
+			await Offline(({ transport }) => {
+				transport.bpm.value = 90;
+				const offset = Time("8t").toSeconds() * 7; // 447.99999999999994 ticks
+				transport.schedule((time) => boundaryTimes.push(time), offset);
+				transport.start(0.01, offset);
+			}, 0.05);
+			expect(boundaryTimes).to.have.length(1);
+			expect(boundaryTimes[0]).to.be.closeTo(0.01, 1e-6);
+
+			const fractionalTimes: number[] = [];
+			await Offline(({ transport }) => {
+				transport.bpm.value = 90;
+				transport.schedule((time) => fractionalTimes.push(time), 0.7);
+				transport.start(0.01, 0.7);
+			}, 0.05);
+			expect(fractionalTimes).to.have.length(1);
+			expect(fractionalTimes[0]).to.be.closeTo(0.01, 1e-6);
+		});
+
+		it("stays aligned to whole ticks after looping back to a fractional loopStart", async () => {
+			const events: Array<{ tick: number; time: number }> = [];
+			await Offline(({ transport }) => {
+				transport.loop = true;
+				transport.loopStart = 10.75 / 384;
+				transport.loopEnd = 20 / 384;
+				for (const tick of [10.25, 10.875, 11]) {
+					transport.schedule(
+						(time) => events.push({ tick, time }),
+						tick / 384
+					);
+				}
+				transport.start(0);
+			}, 25 / 384);
+			// First pass fires all 3 (10.25, 10.875, 11); after looping at tick 20
+			// back to 10.75, 10.25 is skipped while 10.875 and 11 fire at 20.125 and 20.25.
+			expect(events.map((e) => e.tick)).to.deep.equal([
+				10.25, 10.875, 11, 10.875, 11,
+			]);
+			expect(events[3].time).to.be.closeTo(20.125 / 384, 1e-8);
+			expect(events[4].time).to.be.closeTo(20.25 / 384, 1e-8);
+		});
+
 		it("can schedule an event on the timeline", () => {
 			return Offline((context) => {
 				const transport = new TransportInstance({ context });
