@@ -3,9 +3,11 @@ import {
 	ToneAudioNode,
 	ToneAudioNodeOptions,
 } from "../../core/context/ToneAudioNode.js";
+import { gainToDb } from "../../core/type/Conversions.js";
 import { Frequency, Positive } from "../../core/type/Units.js";
 import { optionsFromArguments } from "../../core/util/Defaults.js";
 import { readOnly, writable } from "../../core/util/Interface.js";
+import { Add } from "../../signal/Add.js";
 import { Signal } from "../../signal/Signal.js";
 import { Filter } from "../filter/Filter.js";
 
@@ -92,10 +94,23 @@ export class MultibandSplit extends ToneAudioNode<MultibandSplitOptions> {
 	 */
 	readonly highFrequency: Signal<"frequency">;
 
+	/**
+	 * Inverts the mid band. The lowpass and the highpass filter of a crossover are
+	 * 180 degrees apart, so without it neighboring bands cancel each other out.
+	 */
+	private _midInvert = new Gain({ context: this.context, gain: -1 });
+
+	/**
+	 * Halves the gain of both filters at the crossover frequency, since
+	 * the two of them add up there.
+	 */
+	private _filterQ = new Add({ context: this.context, value: gainToDb(0.5) });
+
 	protected _internalChannels = [this.low, this.mid, this.high];
 
 	/**
-	 * The Q or Quality of the filter
+	 * The Q or Quality of the filters. When the bands are added back together,
+	 * it is the gain in decibels at the crossover frequencies.
 	 */
 	readonly Q: Signal<"positive">;
 
@@ -132,15 +147,18 @@ export class MultibandSplit extends ToneAudioNode<MultibandSplitOptions> {
 		});
 
 		this.input.fan(this.low, this.high);
-		this.input.chain(this._lowMidFilter, this.mid);
+		this.input.chain(this._midInvert, this._lowMidFilter, this.mid);
 		// the frequency control signal
 		this.lowFrequency.fan(this.low.frequency, this._lowMidFilter.frequency);
 		this.highFrequency.fan(this.mid.frequency, this.high.frequency);
 		// the Q value
-		this.Q.connect(this.low.Q);
-		this.Q.connect(this._lowMidFilter.Q);
-		this.Q.connect(this.mid.Q);
-		this.Q.connect(this.high.Q);
+		this.Q.connect(this._filterQ);
+		this._filterQ.fan(
+			this.low.Q,
+			this._lowMidFilter.Q,
+			this.mid.Q,
+			this.high.Q
+		);
 
 		readOnly(this, ["high", "mid", "low", "highFrequency", "lowFrequency"]);
 	}
@@ -160,12 +178,14 @@ export class MultibandSplit extends ToneAudioNode<MultibandSplitOptions> {
 		super.dispose();
 		writable(this, ["high", "mid", "low", "highFrequency", "lowFrequency"]);
 		this.low.dispose();
+		this._midInvert.dispose();
 		this._lowMidFilter.dispose();
 		this.mid.dispose();
 		this.high.dispose();
 		this.lowFrequency.dispose();
 		this.highFrequency.dispose();
 		this.Q.dispose();
+		this._filterQ.dispose();
 		return this;
 	}
 }

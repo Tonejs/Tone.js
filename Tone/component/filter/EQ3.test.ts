@@ -1,7 +1,11 @@
 import { expect } from "chai";
 
 import { BasicTests } from "../../../test/helper/Basic.js";
+import { Offline } from "../../../test/helper/Offline.js";
 import { PassAudio } from "../../../test/helper/PassAudio.js";
+import { gainToDb } from "../../core/type/Conversions.js";
+import { Decibels, Hertz } from "../../core/type/Units.js";
+import { Oscillator } from "../../source/oscillator/Oscillator.js";
 import { EQ3 } from "./EQ3.js";
 
 describe("EQ3", () => {
@@ -43,6 +47,40 @@ describe("EQ3", () => {
 				}).toDestination();
 				input.connect(eq3);
 			});
+		});
+
+		/**
+		 * The level of a sine wave of the given frequency after the EQ
+		 */
+		async function getLevel(
+			frequency: Hertz,
+			low: Decibels,
+			mid: Decibels,
+			high: Decibels
+		): Promise<Decibels> {
+			const buffer = await Offline(() => {
+				const eq3 = new EQ3(low, mid, high).toDestination();
+				new Oscillator(frequency).connect(eq3).start(0);
+			}, 0.3);
+			return gainToDb(Math.max(...buffer.toArray()[0].slice(-4410)));
+		}
+
+		it("does not change the sound when all of the bands are at 0dB", async () => {
+			for (const frequency of [50, 200, 400, 1000, 2500, 5000, 10000]) {
+				const level = await getLevel(frequency, 0, 0, 0);
+				expect(level, `${frequency}hz`).to.be.closeTo(0, 1);
+			}
+		});
+
+		it("goes from the level of one band to the next one without a dip", async () => {
+			for (const frequency of [50, 200, 400, 1000]) {
+				const level = await getLevel(frequency, 6, 0, 0);
+				expect(level, `${frequency}hz`).to.be.within(-1, 7);
+			}
+			for (const frequency of [1000, 2500, 5000, 10000]) {
+				const level = await getLevel(frequency, 0, 0, 6);
+				expect(level, `${frequency}hz`).to.be.within(-1, 7);
+			}
 		});
 
 		it.skip("passes the incoming stereo signal through", () => {
