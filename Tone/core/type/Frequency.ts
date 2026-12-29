@@ -86,28 +86,6 @@ export class FrequencyClass<Type extends number = Hertz> extends TimeClass<
 					}
 				},
 			},
-			tr: {
-				regexp: /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?):?(\d+(?:\.\d+)?)?/,
-				method(
-					this: TimeBaseClass<any, any>,
-					m: string,
-					q: string,
-					s: string
-				): number {
-					const self = this as FrequencyClass<any>;
-					let totalBeats = 0;
-					if (m && m !== "0") {
-						totalBeats += self._getTimeSignature() * parseFloat(m);
-					}
-					if (q && q !== "0") {
-						totalBeats += parseFloat(q);
-					}
-					if (s && s !== "0") {
-						totalBeats += parseFloat(s) / 4;
-					}
-					return self._beatsToUnits(totalBeats);
-				},
-			},
 		});
 	}
 

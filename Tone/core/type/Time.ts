@@ -1,5 +1,6 @@
 import { getContext } from "../Global.js";
 import { floor } from "../util/Math.js";
+import { isObject } from "../util/TypeCheck.js";
 import { ftom } from "./Conversions.js";
 import {
 	TimeBaseClass,
@@ -151,6 +152,29 @@ export class TimeClass<
 	 * Return the time in ticks.
 	 */
 	toTicks(): Ticks {
+		if (this._val instanceof TimeBaseClass) {
+			if (
+				this._val.defaultUnits === "s" ||
+				this._val.defaultUnits === "i"
+			) {
+				return this._val.toTicks();
+			}
+		} else if (isObject(this._val)) {
+			return this._evaluateObject((t) => t.toTicks());
+		}
+		const matched = this._matchExpression();
+		if (matched) {
+			if (matched.unit === "i") {
+				return parseInt(matched.captures[0], 10);
+			}
+			const beats = this._beatsForExpression(
+				matched.unit,
+				matched.captures
+			);
+			if (beats !== null) {
+				return beats * this._getPPQ();
+			}
+		}
 		const quarterTime = this._beatsToUnits(1);
 		const quarters = this.valueOf() / quarterTime;
 		return quarters * this._getPPQ();

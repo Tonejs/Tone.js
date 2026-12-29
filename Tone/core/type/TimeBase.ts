@@ -10,6 +10,7 @@ import {
 	Seconds,
 	Ticks,
 	Time,
+	TimeObject,
 } from "./Units.js";
 
 export type TimeValue = Time | TimeBaseClass<any, any>;
@@ -93,6 +94,47 @@ export abstract class TimeBaseClass<
 	}
 
 	/**
+	 * Convert a musical expression (`m`, `n`, `t`, `tr`) into beats,
+	 * or return `null` for non-musical units.
+	 */
+	protected _beatsForExpression(
+		unit: string,
+		captures: string[]
+	): number | null {
+		switch (unit) {
+			case "m":
+				return parseInt(captures[0], 10) * this._getTimeSignature();
+			case "n": {
+				const numericValue = parseInt(captures[0], 10);
+				const scalar = captures[1] === "." ? 1.5 : 1;
+				const beats =
+					numericValue === 1
+						? this._getTimeSignature()
+						: 4 / numericValue;
+				return beats * scalar;
+			}
+			case "t":
+				return 8 / (parseInt(captures[0], 10) * 3);
+			case "tr": {
+				const [m, q, s] = captures;
+				let total = 0;
+				if (m && m !== "0") {
+					total += this._getTimeSignature() * parseFloat(m);
+				}
+				if (q && q !== "0") {
+					total += parseFloat(q);
+				}
+				if (s && s !== "0") {
+					total += parseFloat(s) / 4;
+				}
+				return total;
+			}
+			default:
+				return null;
+		}
+	}
+
+	/**
 	 * All of the time encoding expressions
 	 */
 	protected _getExpressions(): TimeExpression<Type> {
@@ -112,22 +154,16 @@ export abstract class TimeBaseClass<
 			m: {
 				method: (value) => {
 					return this._beatsToUnits(
-						parseInt(value, 10) * this._getTimeSignature()
+						this._beatsForExpression("m", [value]) as number
 					);
 				},
 				regexp: /^(\d+)m$/i,
 			},
 			n: {
 				method: (value: string, dot: string) => {
-					const numericValue = parseInt(value, 10);
-					const scalar = dot === "." ? 1.5 : 1;
-					if (numericValue === 1) {
-						return (this._beatsToUnits(this._getTimeSignature()) *
-							scalar) as Type;
-					} else {
-						return (this._beatsToUnits(4 / numericValue) *
-							scalar) as Type;
-					}
+					return this._beatsToUnits(
+						this._beatsForExpression("n", [value, dot]) as number
+					);
 				},
 				regexp: /^(\d+)n(\.?)$/i,
 			},
@@ -155,28 +191,17 @@ export abstract class TimeBaseClass<
 			},
 			t: {
 				method: (value) => {
-					const numericValue = parseInt(value, 10);
 					return this._beatsToUnits(
-						8 / (Math.floor(numericValue) * 3)
+						this._beatsForExpression("t", [value]) as number
 					);
 				},
 				regexp: /^(\d+)t$/i,
 			},
 			tr: {
 				method: (m: string, q: string, s: string) => {
-					let total = 0;
-					if (m && m !== "0") {
-						total += this._beatsToUnits(
-							this._getTimeSignature() * parseFloat(m)
-						);
-					}
-					if (q && q !== "0") {
-						total += this._beatsToUnits(parseFloat(q));
-					}
-					if (s && s !== "0") {
-						total += this._beatsToUnits(parseFloat(s) / 4);
-					}
-					return total as Type;
+					return this._beatsToUnits(
+						this._beatsForExpression("tr", [m, q, s]) as number
+					);
 				},
 				regexp: /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?):?(\d+(?:\.\d+)?)?$/,
 			},
@@ -220,6 +245,27 @@ export abstract class TimeBaseClass<
 	}
 
 	/**
+	 * Evaluate each entry in a TimeObject using `evaluate` and return the weighted sum.
+	 */
+	protected _evaluateObject(
+		evaluate: (time: TimeBaseClass<Type, Unit>) => number
+	): number {
+		let total = 0;
+		const obj = this._val as TimeObject;
+		const ctor = this.constructor as new (
+			context: BaseContext,
+			value: TimeValue
+		) => TimeBaseClass<Type, Unit>;
+		for (const typeName in obj) {
+			const quantity = obj[typeName];
+			if (isDefined(quantity)) {
+				total += evaluate(new ctor(this.context, typeName)) * quantity;
+			}
+		}
+		return total;
+	}
+
+	/**
 	 * Evaluate the time value. Returns the time in seconds.
 	 */
 	valueOf(): Type {
@@ -229,18 +275,7 @@ export abstract class TimeBaseClass<
 		if (isUndef(this._val)) {
 			return this._noArg();
 		} else if (isObject(this._val)) {
-			let total = 0;
-			for (const typeName in this._val) {
-				if (isDefined(this._val[typeName])) {
-					const quantity = this._val[typeName];
-					const time =
-						// @ts-ignore
-						new this.constructor(this.context, typeName).valueOf() *
-						quantity;
-					total += time;
-				}
-			}
-			return total as Type;
+			return this._evaluateObject((t) => t.valueOf()) as Type;
 		}
 		const matched = this._matchExpression();
 		if (matched) {
