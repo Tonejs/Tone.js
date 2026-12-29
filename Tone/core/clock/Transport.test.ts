@@ -185,6 +185,27 @@ describe("Transport", () => {
 				};
 			}, 0.1);
 		});
+
+		it("advances consistently when position is within epsilon of a subdivision boundary", async () => {
+			await Offline(({ transport }) => {
+				// 120 BPM, 192 PPQ = 384 ticks/s; one "4n" is 192 ticks (0.5s)
+				transport.start(0, (192 - 1e-7) / 384);
+				expect(transport.nextSubdivision("4n")).to.be.closeTo(
+					0.5,
+					1e-4
+				);
+				transport.stop(0).start(0, (192 + 1e-7) / 384);
+				expect(transport.nextSubdivision("4n")).to.be.closeTo(
+					0.5,
+					1e-4
+				);
+				transport.stop(0).start(0, 191 / 384);
+				expect(transport.nextSubdivision("4n")).to.be.closeTo(
+					1 / 384,
+					1e-4
+				);
+			}, 0.1);
+		});
 	});
 
 	context("PPQ", () => {
