@@ -188,6 +188,38 @@ export abstract class TimeBaseClass<
 	//-------------------------------------
 
 	/**
+	 * Match `_val` against `_expressions` (respecting any explicit `_units`)
+	 * and return the matched unit name and capture groups.
+	 */
+	protected _matchExpression(): {
+		unit: string;
+		captures: string[];
+	} | null {
+		if (isUndef(this._val) || isObject(this._val)) {
+			return null;
+		}
+		const trimmed = this._val.toString().trim();
+		let unit: string | undefined = this._units;
+		if (isString(this._val) && isUndef(unit)) {
+			for (const unitName in this._expressions) {
+				if (this._expressions[unitName].regexp.test(trimmed)) {
+					unit = unitName;
+					break;
+				}
+			}
+		}
+		if (isDefined(unit)) {
+			const expr = this._expressions[unit];
+			const matching = trimmed.match(expr.regexp);
+			return {
+				captures: matching ? matching.slice(1) : [String(this._val)],
+				unit,
+			};
+		}
+		return null;
+	}
+
+	/**
 	 * Evaluate the time value. Returns the time in seconds.
 	 */
 	valueOf(): Type {
@@ -196,13 +228,6 @@ export abstract class TimeBaseClass<
 		}
 		if (isUndef(this._val)) {
 			return this._noArg();
-		} else if (isString(this._val) && isUndef(this._units)) {
-			for (const units in this._expressions) {
-				if (this._expressions[units].regexp.test(this._val.trim())) {
-					this._units = units as Unit;
-					break;
-				}
-			}
 		} else if (isObject(this._val)) {
 			let total = 0;
 			for (const typeName in this._val) {
@@ -217,17 +242,13 @@ export abstract class TimeBaseClass<
 			}
 			return total as Type;
 		}
-		if (isDefined(this._units)) {
-			const expr = this._expressions[this._units];
-			const matching = this._val.toString().trim().match(expr.regexp);
-			if (matching) {
-				return expr.method.apply(
-					this,
-					matching.slice(1) as [string, ...string[]]
-				);
-			} else {
-				return expr.method.call(this, String(this._val));
-			}
+		const matched = this._matchExpression();
+		if (matched) {
+			const expr = this._expressions[matched.unit];
+			return expr.method.apply(
+				this,
+				matched.captures as [string, ...string[]]
+			);
 		} else if (isString(this._val)) {
 			return parseFloat(this._val) as Type;
 		} else {
