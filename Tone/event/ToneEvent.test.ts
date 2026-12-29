@@ -274,6 +274,15 @@ describe("ToneEvent", () => {
 			expect(callTimes[1]).to.be.closeTo(0.3, 0.01);
 		});
 
+		it("does not trigger a non-looping event when offset is past its start", async () => {
+			await Offline(({ transport }) => {
+				new ToneEvent(() => {
+					throw new Error("should not be called");
+				}).start(0, 0.2);
+				transport.start(0);
+			}, 0.4);
+		});
+
 		it("can be set to loop at a specific interval", async () => {
 			await Offline(({ transport }) => {
 				let lastCall;
