@@ -12,6 +12,7 @@ import {
 } from "../../../test/helper/Offline.js";
 import { Synth } from "../../instrument/Synth.js";
 import { Signal } from "../../signal/Signal.js";
+import { Ticks } from "../type/Ticks.js";
 import { Time } from "../type/Time.js";
 import { TransportTime } from "../type/TransportTime.js";
 import { noOp } from "../util/Interface.js";
@@ -802,14 +803,15 @@ describe("Transport", () => {
 		it("cancels an event on a tick boundary when after converts just under it", async () => {
 			const fired: string[] = [];
 			await Offline(({ transport }) => {
-				transport.bpm.value = 90;
-				// 7 eighth-note triplets is 448 ticks, which converts via seconds
-				// to 447.99999999999994 ticks
-				const boundary = Time("8t").toSeconds() * 7;
-				transport.schedule(() => fired.push("before"), 447.5 / 288);
-				transport.schedule(() => fired.push("at"), boundary);
+				transport.bpm.value = 130;
+				// 3 sixteenth notes is 144 ticks ("0:0:3"), which converts via seconds
+				// to 143.99999999999997 ticks
+				const boundary = Time("16n").toSeconds() * 3;
+				transport.schedule(() => fired.push("before"), Ticks(143.5));
+				transport.schedule(() => fired.push("at-seconds"), boundary);
+				transport.schedule(() => fired.push("at-musical"), "0:0:3");
 				transport.cancel(boundary);
-				transport.start(0, 447 / 288);
+				transport.start(0, "143i");
 			}, 0.05);
 			expect(fired).to.deep.equal(["before"]);
 		});
