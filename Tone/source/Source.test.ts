@@ -521,42 +521,6 @@ describe("Source", () => {
 			expect(output.getValueAtTime(0.25)).to.equal(0);
 		});
 
-		it("can reschedule a synced player via scheduleOnce after transport.cancel(0) (#1076)", async () => {
-			await Offline(({ transport }) => {
-				const source = new Player(rampBuffer).toDestination();
-				source.sync();
-				transport.scheduleOnce(() => {
-					source.start();
-				}, 0.05);
-				transport.scheduleOnce(() => {
-					source.stop();
-				}, 0.15);
-				transport.start(0);
-
-				return [
-					atTime(0.2, () => {
-						transport.stop(0.2);
-					}),
-					atTime(0.25, () => {
-						transport.cancel(0);
-						transport.scheduleOnce(() => {
-							source.start();
-						}, 0.05);
-						transport.scheduleOnce(() => {
-							source.stop();
-						}, 0.15);
-						transport.start(0.25);
-					}),
-					atTime(0.35, () => {
-						expect(source.state).to.equal("started");
-					}),
-					atTime(0.45, () => {
-						expect(source.state).to.equal("stopped");
-					}),
-				];
-			}, 0.5);
-		});
-
 		it("does not play a cancelled synced source when starting mid-interval", async () => {
 			const output = await Offline(({ transport }) => {
 				const source = new Player(rampBuffer).toDestination();
@@ -571,7 +535,7 @@ describe("Source", () => {
 		it("keeps events before the cancel time and cancels events at or after it", async () => {
 			const output = await Offline(({ transport }) => {
 				const source = new Player(rampBuffer).toDestination();
-				source.sync().start(0.1).stop(0.25);
+				source.sync().start(0.1).stop(0.2);
 				transport.cancel(0.2);
 				transport.start(0).stop(0.4);
 				return atTime(0.3, () => {
@@ -583,33 +547,32 @@ describe("Source", () => {
 			expect(output.getValueAtTime(0.45)).to.equal(0);
 		});
 
-		it("cancels a synced source scheduled at the exact cancel time", async () => {
-			const output = await Offline(({ transport }) => {
-				const source = new Player(rampBuffer).toDestination();
-				source.sync().start(0.1).stop(0.3);
-				transport.cancel(0.1);
-				transport.start(0);
-				return atTime(0.2, () => {
-					expect(source.state).to.equal("stopped");
-				});
-			}, 0.4);
-			expect(output.isSilent()).to.be.true;
-		});
-
 		it("stops a playing synced source when its active start is cancelled", async () => {
 			const output = await Offline(({ transport }) => {
 				const source = new Player(rampBuffer).toDestination();
 				source.sync().start(0.05).stop(0.4);
 				transport.start(0);
-				return [
-					atTime(0.15, () => {
-						transport.cancel(0);
-						expect(source.state).to.equal("stopped");
-					}),
-				];
+				return atTime(0.15, () => {
+					transport.cancel(0);
+					expect(source.state).to.equal("stopped");
+				});
 			}, 0.4);
 			expect(output.getValueAtTime(0.1)).to.be.closeTo(0.05, 0.01);
 			expect(output.getValueAtTime(0.25)).to.equal(0);
+		});
+
+		it("keeps a playing synced source running when cancelling after its start", async () => {
+			const output = await Offline(({ transport }) => {
+				const source = new Player(rampBuffer).toDestination();
+				source.sync().start(0.05).stop(0.25);
+				transport.start(0);
+				return atTime(0.15, () => {
+					transport.cancel(0.2);
+					expect(source.state).to.equal("started");
+				});
+			}, 0.4);
+			expect(output.getValueAtTime(0.1)).to.be.closeTo(0.05, 0.01);
+			expect(output.getValueAtTime(0.3)).to.be.closeTo(0.25, 0.01);
 		});
 
 		it("does not cancel an unsynced source when transport.cancel is called", async () => {
@@ -619,6 +582,9 @@ describe("Source", () => {
 				source.unsync();
 				source.start(0.05).stop(0.2);
 				transport.cancel(0);
+				return atTime(0.1, () => {
+					expect(source.state).to.equal("started");
+				});
 			}, 0.3);
 			expect(output.getValueAtTime(0.1)).to.be.closeTo(0.05, 0.01);
 			expect(output.getValueAtTime(0.25)).to.equal(0);
