@@ -3,6 +3,7 @@ import { Samples, Seconds } from "../type/Units.js";
 import { assert } from "../util/Debug.js";
 import { optionsFromArguments } from "../util/Defaults.js";
 import { noOp } from "../util/Interface.js";
+import { floor } from "../util/Math.js";
 import { isArray, isNumber, isString } from "../util/TypeCheck.js";
 import { getContext } from "./GlobalContext.js";
 
@@ -243,8 +244,8 @@ export class ToneAudioBuffer extends Tone {
 	 */
 	slice(start: Seconds, end: Seconds = this.duration): ToneAudioBuffer {
 		assert(this.loaded, "Buffer is not loaded");
-		const startSamples = Math.floor(start * this.sampleRate);
-		const endSamples = Math.floor(end * this.sampleRate);
+		const startSamples = floor(start * this.sampleRate);
+		const endSamples = floor(end * this.sampleRate);
 		assert(
 			startSamples < endSamples,
 			"The start time must be less than the end time"

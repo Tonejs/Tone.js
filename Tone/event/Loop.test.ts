@@ -49,6 +49,12 @@ describe("Loop", () => {
 				loop.dispose();
 			});
 		});
+
+		it("can be muted in the constructor", () => {
+			const loop = new Loop({ mute: true });
+			expect(loop.mute).to.be.true;
+			loop.dispose();
+		});
 	});
 
 	context("Get/Set", () => {
@@ -257,6 +263,22 @@ describe("Loop", () => {
 				transport.start();
 			}, 0.81);
 			expect(callCount).to.equal(9);
+		});
+
+		it("can start with an offset", async () => {
+			const callTimes: number[] = [];
+			await Offline(({ transport }) => {
+				new Loop({
+					interval: 0.5,
+					callback: (time) => {
+						callTimes.push(time);
+					},
+				}).start(0, 0.3);
+				transport.start(0);
+			}, 0.8);
+			expect(callTimes.length).to.equal(2);
+			expect(callTimes[0]).to.be.closeTo(0.2, 0.01);
+			expect(callTimes[1]).to.be.closeTo(0.7, 0.01);
 		});
 
 		it("loops for the specified interval", async () => {

@@ -98,7 +98,7 @@ export class TransportRepeatEvent extends TransportEvent {
 		if (LT(this._nextTick, this.floatTime + this.duration)) {
 			return this.transport.scheduleOnce(
 				this.invoke.bind(this),
-				new TicksClass(this.context, this._nextTick).toSeconds()
+				new TicksClass(this.context, this._nextTick)
 			);
 		}
 		return -1;
@@ -116,7 +116,7 @@ export class TransportRepeatEvent extends TransportEvent {
 			this._currentId = this._nextId;
 			this._nextId = this.transport.scheduleOnce(
 				this.invoke.bind(this),
-				new TicksClass(this.context, this._nextTick).toSeconds()
+				new TicksClass(this.context, this._nextTick)
 			);
 		}
 	}

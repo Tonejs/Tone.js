@@ -1,4 +1,5 @@
 import { getContext } from "../Global.js";
+import { floor } from "../util/Math.js";
 import { intervalToFrequencyRatio, mtof } from "./Conversions.js";
 import { ftom, getA4, setA4 } from "./Conversions.js";
 import { TimeClass } from "./Time.js";
@@ -66,41 +67,23 @@ export class FrequencyClass<Type extends number = Hertz> extends TimeClass<
 				},
 			},
 			note: {
-				regexp: /^([a-g]{1}(?:b|#|##|x|bb|###|#x|x#|bbb)?)(-?[0-9]+)/i,
+				regexp: /^([a-g]{1}(?:b|#|♭|♯|##|x|bb|###|#x|x#|bbb)?)(-?[0-9]+)/i,
 				method(
 					this: TimeBaseClass<any, any>,
 					pitch: string,
 					octave: string
 				): number {
-					const index = noteToScaleIndex[pitch.toLowerCase()];
+					const spelling = pitch
+						.toLowerCase()
+						.replace("♭", "b")
+						.replace("♯", "#");
+					const index = noteToScaleIndex[spelling];
 					const noteNumber = index + (parseInt(octave, 10) + 1) * 12;
 					if (this.defaultUnits === "midi") {
 						return noteNumber;
 					} else {
 						return FrequencyClass.mtof(noteNumber);
 					}
-				},
-			},
-			tr: {
-				regexp: /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?):?(\d+(?:\.\d+)?)?/,
-				method(
-					this: TimeBaseClass<any, any>,
-					m: string,
-					q: string,
-					s: string
-				): number {
-					const self = this as FrequencyClass<any>;
-					let totalBeats = 0;
-					if (m && m !== "0") {
-						totalBeats += self._getTimeSignature() * parseFloat(m);
-					}
-					if (q && q !== "0") {
-						totalBeats += parseFloat(q);
-					}
-					if (s && s !== "0") {
-						totalBeats += parseFloat(s) / 4;
-					}
-					return self._beatsToUnits(totalBeats);
 				},
 			},
 		});
@@ -181,7 +164,7 @@ export class FrequencyClass<Type extends number = Hertz> extends TimeClass<
 		// length of one period measured in quarter notes
 		const quarterTime = this._beatsToUnits(1);
 		const quarters = quarterTime / this.valueOf();
-		return Math.floor(quarters * this._getPPQ());
+		return floor(quarters * this._getPPQ());
 	}
 
 	//-------------------------------------

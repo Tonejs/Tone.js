@@ -80,6 +80,16 @@ describe("ToneEvent", () => {
 				note.dispose();
 			});
 		});
+
+		it("can get the values of an event without a value", async () => {
+			await Offline(() => {
+				const note = new ToneEvent();
+				const values = note.get();
+				expect(values).to.not.have.property("value");
+				expect(values.loop).to.equal(false);
+				note.dispose();
+			});
+		});
 	});
 
 	context("ToneEvent callback", () => {
@@ -238,6 +248,49 @@ describe("ToneEvent", () => {
 				transport.start(0);
 			}, 0.8);
 			expect(callCount).to.equal(4);
+		});
+
+		it("can start a loop with an offset", async () => {
+			const callTimes: number[] = [];
+			await Offline(({ transport }) => {
+				new ToneEvent({
+					callback(time): void {
+						callTimes.push(time);
+					},
+					loop: true,
+					loopEnd: 0.5,
+				}).start(0, 0.3);
+				transport.start(0);
+			}, 0.8);
+			expect(callTimes.length).to.equal(2);
+			expect(callTimes[0]).to.be.closeTo(0.2, 0.01);
+			expect(callTimes[1]).to.be.closeTo(0.7, 0.01);
+		});
+
+		it("starts immediately when offset is an exact multiple of loopEnd", async () => {
+			const callTimes: number[] = [];
+			await Offline(({ transport }) => {
+				new ToneEvent({
+					callback(time): void {
+						callTimes.push(time);
+					},
+					loop: true,
+					loopEnd: 0.3,
+				}).start(0, 0.9);
+				transport.start(0);
+			}, 0.5);
+			expect(callTimes.length).to.equal(2);
+			expect(callTimes[0]).to.be.closeTo(0, 0.01);
+			expect(callTimes[1]).to.be.closeTo(0.3, 0.01);
+		});
+
+		it("does not trigger a non-looping event when offset is past its start", async () => {
+			await Offline(({ transport }) => {
+				new ToneEvent(() => {
+					throw new Error("should not be called");
+				}).start(0, 0.2);
+				transport.start(0);
+			}, 0.4);
 		});
 
 		it("can be set to loop at a specific interval", async () => {

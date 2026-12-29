@@ -5,6 +5,7 @@ import {
 	ToneWithContextOptions,
 } from "../core/context/ToneWithContext.js";
 import { TicksClass } from "../core/type/Ticks.js";
+import { TimeClass } from "../core/type/Time.js";
 import { TransportTimeClass } from "../core/type/TransportTime.js";
 import {
 	NormalRange,
@@ -14,9 +15,9 @@ import {
 	Time,
 	TransportTime,
 } from "../core/type/Units.js";
-import { defaultArg, optionsFromArguments } from "../core/util/Defaults.js";
+import { optionsFromArguments } from "../core/util/Defaults.js";
 import { noOp } from "../core/util/Interface.js";
-import { clamp } from "../core/util/Math.js";
+import { clamp, GT, GTE, LT, mod } from "../core/util/Math.js";
 import {
 	BasicPlaybackState,
 	StateTimeline,
@@ -91,6 +92,7 @@ export class ToneEvent<ValueType = any> extends ToneWithContext<
 	 */
 	protected _state: StateTimeline<{
 		id: number;
+		offset: Ticks;
 	}> = new StateTimeline("stopped");
 
 	/**
@@ -163,26 +165,53 @@ export class ToneEvent<ValueType = any> extends ToneWithContext<
 	}
 
 	/**
+	 * Compute the transport tick of the first trigger for a started state entry,
+	 * or `null` if the event falls before `offset` and is not looping.
+	 */
+	private _getStartTick(
+		startTicks: Ticks,
+		offset: Ticks,
+		isLooping: boolean
+	): Ticks | null {
+		let delay = this.startOffset - offset;
+		if (isLooping) {
+			const loopLength = this._loopEnd - this._loopStart;
+			if (GT(loopLength, 0) && GTE(offset, this._loopStart)) {
+				delay = mod(delay, loopLength);
+			}
+		}
+		if (LT(delay, 0)) {
+			return null;
+		}
+		return startTicks + Math.round(Math.max(delay, 0) / this._playbackRate);
+	}
+
+	/**
 	 * Reschedule all of the events along the timeline
 	 * with the updated values.
 	 * @param after Only reschedules events after the given time.
 	 */
-	private _rescheduleEvents(after: Ticks = -1): void {
+	private _rescheduleEvents(after: Ticks = 0): void {
 		// if no argument is given, schedules all of the events
 		this._state.forEachFrom(after, (event) => {
-			let duration;
 			if (event.state === "started") {
 				if (event.id !== -1) {
 					this.context.transport.clear(event.id);
 				}
-				const startTick =
-					event.time +
-					Math.round(this.startOffset / this._playbackRate);
-				if (
+				const isLooping =
 					this._loop === true ||
-					(isNumber(this._loop) && this._loop > 1)
-				) {
-					duration = Infinity;
+					(isNumber(this._loop) && this._loop > 1);
+				const startTick = this._getStartTick(
+					event.time,
+					event.offset,
+					isLooping
+				);
+				if (startTick === null) {
+					event.id = -1;
+					return;
+				}
+				if (isLooping) {
+					let duration: Ticks = Infinity;
 					if (isNumber(this._loop)) {
 						duration = this._loop * this._getLoopDuration();
 					}
@@ -197,9 +226,6 @@ export class ToneEvent<ValueType = any> extends ToneWithContext<
 							duration
 						);
 					}
-					if (duration !== Infinity) {
-						duration = new TicksClass(this.context, duration);
-					}
 					const interval = new TicksClass(
 						this.context,
 						this._getLoopDuration()
@@ -208,7 +234,7 @@ export class ToneEvent<ValueType = any> extends ToneWithContext<
 						this._tick.bind(this),
 						interval,
 						new TicksClass(this.context, startTick),
-						duration
+						new TicksClass(this.context, duration)
 					);
 				} else {
 					event.id = this.context.transport.schedule(
@@ -267,13 +293,18 @@ export class ToneEvent<ValueType = any> extends ToneWithContext<
 
 	/**
 	 * Start the note at the given time.
-	 * @param  time  When the event should start.
+	 * @param  time    When the event should start.
+	 * @param  offset  The offset from the start of the event.
 	 */
-	start(time?: TransportTime | TransportTimeClass): this {
+	start(
+		time?: TransportTime | TransportTimeClass,
+		offset: Time | TimeClass = 0
+	): this {
 		const ticks = this.toTicks(time);
 		if (this._state.getValueAtTime(ticks) === "stopped") {
 			this._state.add({
 				id: -1,
+				offset: this.toTicks(offset),
 				state: "started",
 				time: ticks,
 			});
@@ -290,7 +321,10 @@ export class ToneEvent<ValueType = any> extends ToneWithContext<
 		this.cancel(time);
 		const ticks = this.toTicks(time);
 		if (this._state.getValueAtTime(ticks) === "started") {
-			this._state.setStateAtTime("stopped", ticks, { id: -1 });
+			this._state.setStateAtTime("stopped", ticks, {
+				id: -1,
+				offset: 0,
+			});
 			const previousEvent = this._state.getBefore(ticks);
 			let rescheduleTime = ticks;
 			if (previousEvent !== null) {
@@ -305,8 +339,7 @@ export class ToneEvent<ValueType = any> extends ToneWithContext<
 	 * Cancel all scheduled events greater than or equal to the given time
 	 * @param  time  The time after which events will be cancel.
 	 */
-	cancel(time?: TransportTime | TransportTimeClass): this {
-		time = defaultArg(time, -Infinity);
+	cancel(time: TransportTime | TransportTimeClass = 0): this {
 		const ticks = this.toTicks(time);
 		this._state.forEachFrom(ticks, (event) => {
 			this.context.transport.clear(event.id);
@@ -416,7 +449,7 @@ export class ToneEvent<ValueType = any> extends ToneWithContext<
 			const lastEvent = this._state.get(ticks);
 			if (lastEvent !== null && lastEvent.state === "started") {
 				const loopDuration = this._getLoopDuration();
-				const progress = (ticks - lastEvent.time) % loopDuration;
+				const progress = mod(ticks - lastEvent.time, loopDuration);
 				return progress / loopDuration;
 			} else {
 				return 0;

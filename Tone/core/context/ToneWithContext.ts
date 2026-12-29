@@ -173,8 +173,7 @@ export abstract class ToneWithContext<
 			if (Reflect.has(this, attribute)) {
 				const member = this[attribute];
 				if (
-					isDefined(member) &&
-					isDefined(member.value) &&
+					isDefined(member?.value) &&
 					isDefined(member.setValueAtTime)
 				) {
 					defaults[attribute] = member.value;
