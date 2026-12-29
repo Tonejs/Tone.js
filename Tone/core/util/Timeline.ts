@@ -178,7 +178,7 @@ export class Timeline<GenericEvent extends TimelineEvent> extends Tone {
 	getBefore(time: number): GenericEvent | null {
 		const len = this._timeline.length;
 		// if it's after the last item, return the last item
-		if (len > 0 && this._timeline[len - 1].time < time) {
+		if (len > 0 && LT(this._timeline[len - 1].time, time)) {
 			return this._timeline[len - 1];
 		}
 		const index = this._search(time);

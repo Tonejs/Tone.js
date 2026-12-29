@@ -32,7 +32,7 @@ import { optionsFromArguments } from "../util/Defaults.js";
 import { Emitter } from "../util/Emitter.js";
 import { readOnly, writable } from "../util/Interface.js";
 import { IntervalTimeline } from "../util/IntervalTimeline.js";
-import { floor, GTE, mod } from "../util/Math.js";
+import { ceil, floor, GTE, mod } from "../util/Math.js";
 import { Timeline } from "../util/Timeline.js";
 import { isArray, isDefined } from "../util/TypeCheck.js";
 import { Clock } from "./Clock.js";
@@ -261,15 +261,17 @@ export class TransportInstance
 				this.emit("loop", tickTime);
 			}
 		}
+		const tick = floor(ticks);
+		const tickOffset = Math.max(0, ticks - tick);
 		// handle swing
 		if (
 			this._swingAmount > 0 &&
-			ticks % this._ppq !== 0 && // not on a downbeat
-			ticks % (this._swingTicks * 2) !== 0
+			mod(tick, this._ppq) !== 0 && // not on a downbeat
+			mod(tick, this._swingTicks * 2) !== 0
 		) {
 			// add some swing
 			const progress =
-				(ticks % (this._swingTicks * 2)) / (this._swingTicks * 2);
+				mod(tick, this._swingTicks * 2) / (this._swingTicks * 2);
 			const amount = Math.sin(progress * Math.PI) * this._swingAmount;
 			tickTime +=
 				new TicksClass(
@@ -279,8 +281,6 @@ export class TransportInstance
 		}
 		// invoke the timeline events scheduled on this tick
 		enterScheduledCallback(true);
-		const tick = floor(ticks);
-		const tickOffset = Math.max(0, ticks - tick);
 		this._timeline.forEachAtTime(tick, (event) =>
 			event.invoke(tickTime, tickOffset)
 		);
@@ -678,7 +678,7 @@ export class TransportInstance
 			const ticks = this._clock.getTicksAtTime(now);
 			// schedule to start on the next tick, #573
 			const remainingTick = this._clock.frequency.getDurationOfTicks(
-				Math.ceil(ticks) - ticks,
+				Math.max(0, ceil(ticks) - ticks),
 				now
 			);
 			const time = now + remainingTick;

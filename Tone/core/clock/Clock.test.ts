@@ -277,6 +277,13 @@ describe("Clock", () => {
 			clock.dispose();
 		});
 
+		it("does not round up ticks for floating-point noise above an integer", () => {
+			const clock = new Clock();
+			clock.ticks = 192 + 1e-13;
+			expect(clock.ticks).to.equal(192);
+			clock.dispose();
+		});
+
 		it("increments 1 tick per callback", () => {
 			return Offline(() => {
 				let ticks = 0;
