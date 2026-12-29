@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.102](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.103](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,8 @@
 
 ### Bug Fixes
 
+- **TimeBase:** lengthen dotted notes in frequency units ([#1573](https://github.com/Tonejs/Tone.js/pull/1573)) (`d39b327`)
+- **Frequency:** return the ticks of one period from toTicks() ([#1558](https://github.com/Tonejs/Tone.js/pull/1558)) (`cf3bac2`)
 - reducing seconds -> ticks -> seconds conversions ([#1594](https://github.com/Tonejs/Tone.js/pull/1594)) (`7c677ec`)
 - **TransportTime:** keep relative times correct after a tempo change ([#1576](https://github.com/Tonejs/Tone.js/pull/1576)) (`5516513`)
 - **Transport:** events missed at fractional tick start offsets ([#1586](https://github.com/Tonejs/Tone.js/pull/1586)) (`56f7d84`)
