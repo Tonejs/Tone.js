@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.94](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.95](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,8 @@
 
 ### Bug Fixes
 
+- **transport:** loop at loopEnd when it converts to just over a whole tick ([#1543](https://github.com/Tonejs/Tone.js/pull/1543)) (`801f45b`)
+- **Part:** cancel everything when cancel() is called without a time ([#1579](https://github.com/Tonejs/Tone.js/pull/1579)) (`f8c1fac`)
 - **transport:** don't land a tick early when seconds convert to just under a tick ([#1542](https://github.com/Tonejs/Tone.js/pull/1542)) (`c0d6645`)
 - **Solo:** unmute the other instances when a soloed one is disposed ([#1577](https://github.com/Tonejs/Tone.js/pull/1577)) (`2ad85c7`)
 - **ToneAudioWorklet:** keep the channel count fixed in native contexts ([#1591](https://github.com/Tonejs/Tone.js/pull/1591)) (`734c227`)
