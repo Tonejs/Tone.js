@@ -754,5 +754,16 @@ describe("Clock", () => {
 				clock.dispose();
 			});
 		});
+
+		it("does not round ticks up when within epsilon above an integer", () => {
+			return Offline(() => {
+				const clock = new Clock(noOp, 10);
+				clock.start(0, 10 + 1e-7);
+				expect(clock.ticks).to.equal(10);
+				clock.stop(0).start(0, 10.5);
+				expect(clock.ticks).to.equal(11);
+				clock.dispose();
+			});
+		});
 	});
 });
