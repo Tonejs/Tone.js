@@ -523,6 +523,20 @@ describe("Timeline", () => {
 			sched.dispose();
 		});
 
+		it("matches cancel epsilon in forEachFrom", () => {
+			const sched = new Timeline();
+			sched.add({ time: 0.5 - 1e-7 });
+			sched.add({ time: 0.6 });
+			let count = 0;
+			sched.forEachFrom(0.5, () => {
+				count++;
+			});
+			expect(count).to.equal(2);
+			sched.cancel(0.5);
+			expect(sched.length).to.equal(0);
+			sched.dispose();
+		});
+
 		it("iterates over all items at the given time", () => {
 			const sched = new Timeline();
 			sched.add({ time: 0 });

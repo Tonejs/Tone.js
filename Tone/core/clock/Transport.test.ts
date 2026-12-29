@@ -108,6 +108,24 @@ describe("Transport", () => {
 			}, 0.4);
 			expect(looped).to.equal(true);
 		});
+
+		it("loops at loopEnd when it converts to just over a whole tick", async () => {
+			// at 67 bpm, "1:2:0" converts to 1152.0000000000002 ticks
+			let invokedAtLoopEnd = false;
+			let loops = 0;
+			await Offline(({ transport }) => {
+				transport.bpm.value = 67;
+				transport.loop = true;
+				transport.loopEnd = "1:2:0";
+				transport.on("loop", () => loops++);
+				transport.schedule(() => {
+					invokedAtLoopEnd = true;
+				}, "1:2:0");
+				transport.start(0);
+			}, 5.5);
+			expect(loops).to.equal(1);
+			expect(invokedAtLoopEnd).to.equal(false);
+		});
 	});
 
 	context("nextSubdivision", () => {
@@ -370,6 +388,35 @@ describe("Transport", () => {
 				transport.ticks = 100;
 				expect(callCount).to.equal(1);
 			}, 0.1);
+		});
+
+		it("setting seconds or position on a tick boundary lands on that tick", async () => {
+			await Offline(({ transport }) => {
+				transport.bpm.value = 90;
+				// 7 eighth-note triplets is 448 ticks, but in seconds it
+				// converts back to 447.99999999999994 ticks
+				const seconds = Time("8t").toSeconds() * 7;
+				transport.seconds = seconds;
+				expect(transport.ticks).to.equal(448);
+				transport.ticks = 0;
+				transport.position = seconds;
+				expect(transport.ticks).to.equal(448);
+			}, 0.1);
+		});
+
+		it("invokes an event scheduled on the tick boundary it seeks to", async () => {
+			let wasCalled = false;
+			await Offline(({ transport }) => {
+				transport.bpm.value = 90;
+				const seconds = Time("8t").toSeconds() * 7;
+				transport.seconds = seconds;
+				transport.schedule((time) => {
+					expect(time).to.be.at.least(0);
+					wasCalled = true;
+				}, seconds);
+				transport.start();
+			}, 0.2);
+			expect(wasCalled).to.be.true;
 		});
 	});
 

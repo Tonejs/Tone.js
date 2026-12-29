@@ -9,6 +9,7 @@ import {
 	TransportTime,
 } from "../core/type/Units.js";
 import { optionsFromArguments } from "../core/util/Defaults.js";
+import { GTE, LT } from "../core/util/Math.js";
 import { StateTimeline } from "../core/util/StateTimeline.js";
 import {
 	isArray,
@@ -116,11 +117,14 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	start(time?: TransportTime, offset?: Time): this {
 		const ticks = this.toTicks(time);
 		if (this._state.getValueAtTime(ticks) !== "started") {
-			// _loopStart is already in ticks, only a given offset needs converting
-			const defaultOffset = this._loop ? this._loopStart : 0;
-			const computedOffset = isDefined(offset)
-				? this.toTicks(offset)
-				: defaultOffset;
+			let computedOffset: Ticks;
+			if (isDefined(offset)) {
+				computedOffset = this.toTicks(offset);
+			} else if (this._loop) {
+				computedOffset = this._loopStart;
+			} else {
+				computedOffset = 0;
+			}
 			this._state.add({
 				id: -1,
 				offset: computedOffset,
@@ -142,28 +146,24 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	 * @param  offset
 	 */
 	private _startNote(event: ToneEvent, ticks: Ticks, offset: Ticks): void {
-		// the events are spaced by the playbackRate, so the offset is too
-		ticks -= Math.round(offset / this._playbackRate);
 		if (this._loop) {
-			if (
-				event.startOffset >= this._loopStart &&
-				event.startOffset < this._loopEnd
-			) {
-				if (event.startOffset < offset) {
-					// start it on the next loop
-					ticks += this._getLoopDuration();
-				}
-				event.start(new TicksClass(this.context, ticks));
-			} else if (
-				event.startOffset < this._loopStart &&
-				event.startOffset >= offset
-			) {
-				event.loop = false;
-				event.start(new TicksClass(this.context, ticks));
+			if (GTE(event.startOffset, this._loopEnd)) {
+				return;
 			}
-		} else if (event.startOffset >= offset) {
-			event.start(new TicksClass(this.context, ticks));
+			if (LT(event.startOffset, this._loopStart)) {
+				if (LT(event.startOffset, offset)) {
+					return;
+				}
+				// play notes before loopStart once without looping
+				event.loop = false;
+			}
+		} else if (LT(event.startOffset, offset)) {
+			return;
 		}
+		event.start(
+			new TicksClass(this.context, ticks),
+			new TicksClass(this.context, offset)
+		);
 	}
 
 	get startOffset(): Ticks {
@@ -338,7 +338,7 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	 * Cancel scheduled state change events: i.e. "start" and "stop".
 	 * @param after The time after which to cancel the scheduled events.
 	 */
-	cancel(after?: TransportTime | TransportTimeClass): this {
+	cancel(after: TransportTime | TransportTimeClass = 0): this {
 		this._forEach((event) => event.cancel(after));
 		this._state.cancel(this.toTicks(after));
 		return this;
@@ -485,17 +485,6 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	set playbackRate(rate) {
 		this._playbackRate = rate;
 		this._setAll("playbackRate", rate);
-		// the start of the events depends on the playbackRate if there is an offset
-		let startedWithOffset = false;
-		this._state.forEach((event) => {
-			startedWithOffset ||= event.state === "started" && event.offset > 0;
-		});
-		if (startedWithOffset) {
-			this._forEach((event) => {
-				event.cancel();
-				this._restartEvent(event);
-			});
-		}
 	}
 
 	/**
