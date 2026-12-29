@@ -126,6 +126,22 @@ describe("Transport", () => {
 			expect(loops).to.equal(1);
 			expect(invokedAtLoopEnd).to.equal(false);
 		});
+
+		it("does not trigger events scheduled at loopEnd between bars 11 and 12 at 110 bpm (#1000)", async () => {
+			let loopStartCalls = 0;
+			let loopEndCalls = 0;
+			await Offline(({ transport }) => {
+				transport.bpm.value = 110;
+				transport.loop = true;
+				transport.loopStart = "11:0:0";
+				transport.loopEnd = "12:0:0";
+				transport.schedule(() => loopStartCalls++, "11:0:0");
+				transport.schedule(() => loopEndCalls++, "12:0:0");
+				transport.start(0, "11:0:0");
+			}, 3);
+			expect(loopStartCalls).to.equal(2);
+			expect(loopEndCalls).to.equal(0);
+		});
 	});
 
 	context("nextSubdivision", () => {
