@@ -149,6 +149,49 @@ describe("TransportTimeClass", () => {
 				});
 			}, 0.7);
 		});
+
+		it("quantizes accurately at non-120 BPM without seconds round-trip error", () => {
+			return Offline((context) => {
+				const transport = context.transport;
+				transport.bpm.value = 67;
+				const beat = 60 / 67;
+				transport.start(0);
+				return atTime(beat * 0.5, () => {
+					expect(
+						new TransportTimeClass(context, "@4n").valueOf()
+					).to.be.closeTo(beat, 1e-6);
+					expect(
+						new TransportTimeClass(context, "@1m").valueOf()
+					).to.be.closeTo(beat * 4, 1e-6);
+				});
+			}, 0.6);
+		});
+
+		it("does not round up toTicks for floating-point noise above an integer tick", () => {
+			return Offline((context) => {
+				const transport = context.transport;
+				transport.setTicksAtTime(192 + 1e-13, 0);
+				expect(new TransportTimeClass(context).toTicks()).to.equal(192);
+				expect(
+					new TransportTimeClass(context, "+0").toTicks()
+				).to.be.closeTo(192, 1e-6);
+			});
+		});
+
+		it("returns 0 for quantized expressions when the transport is stopped after a prior offset", () => {
+			return Offline((context) => {
+				const transport = context.transport;
+				transport.start(0, 1).stop(0.1);
+				return atTime(0.2, () => {
+					expect(
+						new TransportTimeClass(context, "@4n").toTicks()
+					).to.equal(0);
+					expect(
+						new TransportTimeClass(context, "@4n").valueOf()
+					).to.equal(0);
+				});
+			}, 0.3);
+		});
 	});
 
 	context("Operators", () => {

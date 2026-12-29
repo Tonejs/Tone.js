@@ -277,6 +277,13 @@ describe("Clock", () => {
 			clock.dispose();
 		});
 
+		it("does not round up ticks for floating-point noise above an integer", () => {
+			const clock = new Clock();
+			clock.ticks = 192 + 1e-13;
+			expect(clock.ticks).to.equal(192);
+			clock.dispose();
+		});
+
 		it("increments 1 tick per callback", () => {
 			return Offline(() => {
 				let ticks = 0;
@@ -744,6 +751,17 @@ describe("Clock", () => {
 				expect(clock.getTicksAtTime(2)).to.be.closeTo(10, 0.01);
 				expect(clock.getTicksAtTime(2.5)).to.be.closeTo(11, 0.01);
 				expect(clock.getTicksAtTime(3)).to.be.closeTo(12, 0.01);
+				clock.dispose();
+			});
+		});
+
+		it("does not round ticks up when within epsilon above an integer", () => {
+			return Offline(() => {
+				const clock = new Clock(noOp, 10);
+				clock.start(0, 10 + 1e-7);
+				expect(clock.ticks).to.equal(10);
+				clock.stop(0).start(0, 10.5);
+				expect(clock.ticks).to.equal(11);
 				clock.dispose();
 			});
 		});

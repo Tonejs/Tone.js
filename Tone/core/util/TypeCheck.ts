@@ -1,4 +1,4 @@
-import { Note } from "../type/Units.js";
+import { Note, noteRegexp } from "../type/NoteUnits.js";
 
 /**
  * Test if the arg is undefined
@@ -64,5 +64,5 @@ export function isString(arg: unknown): arg is string {
  * e.g. "C4"
  */
 export function isNote(arg: unknown): arg is Note {
-	return isString(arg) && /^([a-g]{1}(?:b|#|♭|♯|x|bb)?)(-?[0-9]+)/i.test(arg);
+	return isString(arg) && noteRegexp.test(arg);
 }

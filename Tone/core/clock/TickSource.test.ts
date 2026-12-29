@@ -234,6 +234,16 @@ describe("TickSource", () => {
 			source.dispose();
 		});
 
+		it("getTimeOfTick remains accurate after pause and resume", () => {
+			const source = new TickSource(2);
+			source.start(0).pause(1).start(2);
+			// After 1s at 2 Hz, ticks = 2 when paused; resuming at t=2 means
+			// tick 4 lands at t=3 (not t=4).
+			expect(source.getTimeOfTick(4, 2.5)).to.be.closeTo(3, 0.001);
+			expect(source.getTimeOfTick(6, 2.5)).to.be.closeTo(4, 0.001);
+			source.dispose();
+		});
+
 		it("can cancel scheduled events", () => {
 			const source = new TickSource(1);
 			source.start(0).stop(3);
@@ -438,6 +448,23 @@ describe("TickSource", () => {
 			});
 			expect(iterations).to.equal(3);
 			source.dispose();
+		});
+
+		it("visits every tick exactly once across block boundaries within epsilon of a tick", () => {
+			for (const eps of [-1e-8, 0, 1e-8]) {
+				const source = new TickSource(10);
+				source.start(0);
+				const split = 0.5 + eps; // tick 5 sits at 0.5s
+				const ticks: number[] = [];
+				source.forEachTickBetween(0, split, (_time, tick) =>
+					ticks.push(tick)
+				);
+				source.forEachTickBetween(split, 1, (_time, tick) =>
+					ticks.push(tick)
+				);
+				expect(ticks).to.deep.equal([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+				source.dispose();
+			}
 		});
 
 		it("handles multiple start and stop", () => {
@@ -691,6 +718,65 @@ describe("TickSource", () => {
 				);
 			}
 			source.dispose();
+		});
+
+		it("stops iterating when stop() or pause() is called inside the callback", () => {
+			const stoppedTicks: number[] = [];
+			const stopSource = new TickSource(100);
+			stopSource.start(0);
+			stopSource.forEachTickBetween(0, 0.2, (time, tick) => {
+				stoppedTicks.push(tick);
+				if (tick === 2) {
+					stopSource.stop(time);
+				}
+			});
+			expect(stoppedTicks).to.deep.equal([0, 1, 2]);
+			stopSource.dispose();
+
+			const pausedTicks: number[] = [];
+			const pauseSource = new TickSource(100);
+			pauseSource.start(0);
+			pauseSource.forEachTickBetween(0, 0.2, (time, tick) => {
+				pausedTicks.push(tick);
+				if (tick === 2) {
+					pauseSource.pause(time);
+				}
+			});
+			expect(pausedTicks).to.deep.equal([0, 1, 2]);
+			pauseSource.dispose();
+		});
+
+		it("updates remaining ticks when frequency changes inside the callback", () => {
+			// Speed up from 10 Hz to 40 Hz at tick 1 inside a [0, 0.2) window:
+			// tick 0 at 0.0, tick 1 at 0.1, then every 0.025s -> 0.125, 0.15, 0.175
+			const fastSource = new TickSource(10);
+			fastSource.start(0);
+			const fastTimes: number[] = [];
+			fastSource.forEachTickBetween(0, 0.2, (time, tick) => {
+				fastTimes.push(time);
+				if (tick === 1) {
+					fastSource.frequency.setValueAtTime(40, time);
+				}
+			});
+			expect(fastTimes.length).to.equal(5);
+			expect(fastTimes[2]).to.be.closeTo(0.125, 1e-6);
+			expect(fastTimes[4]).to.be.closeTo(0.175, 1e-6);
+			fastSource.dispose();
+
+			// Slow down from 40 Hz to 10 Hz at tick 1 across two frames: no double-fire
+			const slowSource = new TickSource(40);
+			slowSource.start(0);
+			const slowTicks: number[] = [];
+			const record = (time: number, tick: number) => {
+				slowTicks.push(tick);
+				if (tick === 1) {
+					slowSource.frequency.setValueAtTime(10, time);
+				}
+			};
+			slowSource.forEachTickBetween(0, 0.1, record);
+			slowSource.forEachTickBetween(0.1, 0.2, record);
+			expect(slowTicks).to.deep.equal([0, 1, 2]);
+			slowSource.dispose();
 		});
 	});
 

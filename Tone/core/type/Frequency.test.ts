@@ -193,6 +193,17 @@ describe("FrequencyClass", () => {
 			expect(Midi("B♭-1").toMidi()).to.equal(Midi("Bb-1").toMidi());
 		});
 
+		it("isNote accepts the accidentals Frequency parses, and nothing after the octave", () => {
+			expect(isNote("C##4")).to.be.true;
+			expect(isNote("C###4")).to.be.true;
+			expect(isNote("Cx#4")).to.be.true;
+			expect(isNote("C#x4")).to.be.true;
+			expect(isNote("Dbbb4")).to.be.true;
+			expect(Midi("C##4").toMidi()).to.equal(Midi("D4").toMidi());
+			expect(isNote("C4xyz")).to.be.false;
+			expect(isNote("C4.5")).to.be.false;
+	});
+		
 		it("can convert notes into frequencies", () => {
 			expect(Frequency("C4").valueOf()).to.be.closeTo(
 				Note.freq("C4") as number,

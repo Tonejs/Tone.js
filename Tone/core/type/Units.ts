@@ -1,4 +1,4 @@
-export * from "./NoteUnits.js";
+export type { MidiNote, Note } from "./NoteUnits.js";
 
 import { Note } from "./NoteUnits.js";
 
