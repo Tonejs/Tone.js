@@ -46,12 +46,8 @@ export class TimeClass<
 			},
 			quantize: {
 				method: (capture: string): Type => {
-					const quantTo = new TimeClass(
-						this.context,
-						capture
-					).valueOf();
 					return this._secondsToUnits(
-						this.context.transport.nextSubdivision(quantTo)
+						this.context.transport.nextSubdivision(capture)
 					);
 				},
 				regexp: /^@(.+)/,

@@ -256,12 +256,14 @@ describe("Timeline", () => {
 		const firstEvent = sched.getBefore(1.1);
 		const secondEvent = sched.getBefore(2.1);
 		const thirdEvent = sched.getBefore(3);
-		if (firstEvent && secondEvent && thirdEvent) {
+		const epsilonOverLast = sched.getBefore(2.1 + 1e-13);
+		if (firstEvent && secondEvent && thirdEvent && epsilonOverLast) {
 			expect(firstEvent.state).is.equal("A");
 			expect(secondEvent.state).is.equal("B");
 			expect(thirdEvent.state).is.equal("C");
+			expect(epsilonOverLast.state).is.equal("B");
 		} else {
-			throw new Error("should have 3 events");
+			throw new Error("should have 4 events");
 		}
 		sched.dispose();
 	});

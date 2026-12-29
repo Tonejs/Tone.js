@@ -1455,5 +1455,20 @@ describe("Transport", () => {
 			}, 0.7);
 			expect(invocations).to.equal(4);
 		});
+
+		it("does not apply swing to a fractional start offset on a downbeat tick", async () => {
+			let firedTime = -1;
+			await Offline(({ transport }) => {
+				transport.swing = 1;
+				transport.swingSubdivision = "8n";
+				// 192.4 ticks is inside the downbeat tick 192 at 120 BPM (384 ticks/s)
+				const offsetSeconds = 192.4 / 384;
+				transport.schedule((time) => {
+					firedTime = time;
+				}, offsetSeconds);
+				transport.start(0, offsetSeconds);
+			}, 0.2);
+			expect(firedTime).to.be.closeTo(0, 0.001);
+		});
 	});
 });
