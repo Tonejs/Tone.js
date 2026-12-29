@@ -24,6 +24,10 @@ export class TicksClass extends TransportTimeClass<Ticks> {
 		return this.context.transport.ticks;
 	}
 
+	protected _getTransportTimeAt(time: Seconds): Ticks {
+		return this.context.transport.getTicksAtTime(time);
+	}
+
 	/**
 	 * Return the value of the beats in the current units
 	 */

@@ -5,7 +5,7 @@ import { atTime, Offline } from "../../../test/helper/Offline.js";
 import { OfflineContext } from "../context/OfflineContext.js";
 import { getContext } from "../Global.js";
 import { Frequency } from "./Frequency.js";
-import { Ticks } from "./Ticks.js";
+import { Ticks, TicksClass } from "./Ticks.js";
 import { Time } from "./Time.js";
 import { TimeBaseUnit } from "./TimeBase.js";
 import { TransportTime, TransportTimeClass } from "./TransportTime.js";
@@ -214,6 +214,14 @@ describe("TransportTimeClass", () => {
 					new TransportTimeClass(context, time).toTicks();
 				expect(toTicks("@4n")).to.be.closeTo(384, 0.01);
 				expect(toTicks("@1m")).to.be.closeTo(768, 0.01);
+				expect(new TicksClass(context, "@4n").toTicks()).to.be.closeTo(
+					384,
+					0.01
+				);
+				expect(new TicksClass(context, "@1m").toTicks()).to.be.closeTo(
+					768,
+					0.01
+				);
 			});
 		});
 
@@ -278,6 +286,12 @@ describe("TransportTimeClass", () => {
 		it("converts time into seconds", () => {
 			return Offline(() => {
 				expect(TransportTime("2n").toSeconds()).to.equal(1);
+			});
+		});
+
+		it("converts time into ticks", () => {
+			return Offline(() => {
+				expect(TransportTime({ "4n": 1 }).toTicks()).to.equal(192);
 			});
 		});
 

@@ -1,6 +1,6 @@
 import { getContext } from "../Global.js";
 import { Seconds, Ticks } from "../type/Units.js";
-import { isDefined, isString } from "../util/TypeCheck.js";
+import { isDefined } from "../util/TypeCheck.js";
 import { TimeClass } from "./Time.js";
 import { TimeBaseUnit, TimeExpression, TimeValue } from "./TimeBase.js";
 
@@ -30,36 +30,42 @@ export class TransportTimeClass<
 		if (this._val instanceof TransportTimeClass) {
 			return this._val.toTicks();
 		}
-		// "+" and "@" times are relative to the transport's current position,
-		// unless they have a separate unit. valueOf sets "now" and "quantize".
-		const hasSeparateUnit =
-			isDefined(this._units) &&
-			!["now", "quantize"].includes(this._units as string);
-		const relative =
-			isString(this._val) && !hasSeparateUnit
-				? this._val.trim().match(/^([+@])(.+)/)
-				: null;
-		if (isDefined(this._val) && !relative) {
-			return super.toTicks();
-		}
-		// read the transport's actual ticks instead of re-deriving them
-		// from elapsed seconds at the current bpm, which ignores tempo changes.
 		const transport = this.context.transport;
-		if (relative && relative[1] === "@") {
+		if (!isDefined(this._val)) {
+			// read the transport's actual current tick instead of re-deriving it
+			// from elapsed seconds at the current bpm, which ignores tempo changes.
+			// round up to the next tick since the current one may already be
+			// in the middle of being processed by the clock.
+			return Math.ceil(transport.getTicksAtTime(transport.now()));
+		}
+		const matched = this._matchExpression();
+		if (matched?.unit === "quantize") {
 			return transport.getTicksAtTime(
-				transport.nextSubdivision(relative[2])
+				transport.nextSubdivision(matched.captures[0])
 			);
 		}
-		const currentTicks = transport.getTicksAtTime(transport.now());
-		const offset = relative
-			? new TransportTimeClass(this.context, relative[2]).toTicks()
-			: 0;
-		if (offset < 0) {
-			return currentTicks + offset;
+		if (matched?.unit === "now") {
+			const currentTicks = transport.getTicksAtTime(transport.now());
+			const offset = new TransportTimeClass(
+				this.context,
+				matched.captures[0]
+			).toTicks();
+			if (offset < 0) {
+				return currentTicks + offset;
+			}
+			// at least the next tick since the current one may already be
+			// in the middle of being processed by the clock.
+			return Math.max(currentTicks + offset, Math.ceil(currentTicks));
 		}
-		// at least the next tick since the current one may already be
-		// in the middle of being processed by the clock.
-		return Math.max(currentTicks + offset, Math.ceil(currentTicks));
+		return super.toTicks();
+	}
+
+	/**
+	 * Return the transport's position at the given AudioContext time in this
+	 * class's units (seconds for TransportTime, ticks for Ticks).
+	 */
+	protected _getTransportTimeAt(time: Seconds): Type {
+		return this.context.transport.getSecondsAtTime(time) as Type;
 	}
 
 	protected _getExpressions(): TimeExpression<Type> {
@@ -71,11 +77,7 @@ export class TransportTimeClass<
 				const quantTo = new TimeClass(this.context, capture).valueOf();
 				const nextSubdivisionAudioTime =
 					this.context.transport.nextSubdivision(quantTo);
-				return this._secondsToUnits(
-					this.context.transport.getSecondsAtTime(
-						nextSubdivisionAudioTime
-					)
-				);
+				return this._getTransportTimeAt(nextSubdivisionAudioTime);
 			},
 			regexp: /^@(.+)/,
 		};
