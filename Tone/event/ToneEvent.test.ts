@@ -80,6 +80,16 @@ describe("ToneEvent", () => {
 				note.dispose();
 			});
 		});
+
+		it("can get the values of an event without a value", async () => {
+			await Offline(() => {
+				const note = new ToneEvent();
+				const values = note.get();
+				expect(values).to.not.have.property("value");
+				expect(values.loop).to.equal(false);
+				note.dispose();
+			});
+		});
 	});
 
 	context("ToneEvent callback", () => {

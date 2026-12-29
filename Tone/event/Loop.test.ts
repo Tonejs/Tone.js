@@ -49,6 +49,12 @@ describe("Loop", () => {
 				loop.dispose();
 			});
 		});
+
+		it("can be muted in the constructor", () => {
+			const loop = new Loop({ mute: true });
+			expect(loop.mute).to.be.true;
+			loop.dispose();
+		});
 	});
 
 	context("Get/Set", () => {
