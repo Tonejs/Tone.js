@@ -32,7 +32,7 @@ import { optionsFromArguments } from "../util/Defaults.js";
 import { Emitter } from "../util/Emitter.js";
 import { readOnly, writable } from "../util/Interface.js";
 import { IntervalTimeline } from "../util/IntervalTimeline.js";
-import { ceil, floor, GTE } from "../util/Math.js";
+import { ceil, floor, GTE, mod } from "../util/Math.js";
 import { Timeline } from "../util/Timeline.js";
 import { isArray, isDefined } from "../util/TypeCheck.js";
 import { Clock } from "./Clock.js";
@@ -159,7 +159,14 @@ export class TransportInstance
 	/**
 	 * All the events in an object to keep track by ID
 	 */
-	private _scheduledEvents = {};
+	private _scheduledEvents: Record<
+		string,
+		{
+			event: TransportEvent;
+			timeline: Timeline<TransportEvent>;
+			time: Ticks;
+		}
+	> = {};
 
 	/**
 	 * The scheduled events.
@@ -300,11 +307,15 @@ export class TransportInstance
 		callback: TransportCallback,
 		time: TransportTime | TransportTimeClass
 	): number {
+		const computedTime = new TransportTimeClass(
+			this.context,
+			time
+		).toTicks();
 		const event = new TransportEvent(this, {
 			callback,
-			time: new TransportTimeClass(this.context, time).toTicks(),
+			time: computedTime,
 		});
-		return this._addEvent(event, this._timeline);
+		return this._addEvent(event, this._timeline, computedTime);
 	}
 
 	/**
@@ -330,15 +341,19 @@ export class TransportInstance
 		startTime?: TransportTime | TransportTimeClass,
 		duration: Time | TimeClass = Infinity
 	): number {
+		const computedTime = new TransportTimeClass(
+			this.context,
+			startTime
+		).toTicks();
 		const event = new TransportRepeatEvent(this, {
 			callback,
 			duration: new TimeClass(this.context, duration).toTicks(),
 			interval: new TimeClass(this.context, interval).toTicks(),
-			time: new TransportTimeClass(this.context, startTime).toTicks(),
+			time: computedTime,
 		});
 		// kick it off if the Transport is started
 		// @ts-ignore
-		return this._addEvent(event, this._repeatedEvents);
+		return this._addEvent(event, this._repeatedEvents, computedTime);
 	}
 
 	/**
@@ -351,12 +366,16 @@ export class TransportInstance
 		callback: TransportCallback,
 		time: TransportTime | TransportTimeClass
 	): number {
+		const computedTime = new TransportTimeClass(
+			this.context,
+			time
+		).toTicks();
 		const event = new TransportEvent(this, {
 			callback,
 			once: true,
-			time: new TransportTimeClass(this.context, time).toTicks(),
+			time: computedTime,
 		});
-		return this._addEvent(event, this._timeline);
+		return this._addEvent(event, this._timeline, computedTime);
 	}
 
 	/**
@@ -380,11 +399,13 @@ export class TransportInstance
 	 */
 	private _addEvent(
 		event: TransportEvent,
-		timeline: Timeline<TransportEvent>
+		timeline: Timeline<TransportEvent>,
+		time: Ticks
 	): number {
 		this._scheduledEvents[event.id.toString()] = {
 			event,
 			timeline,
+			time,
 		};
 		timeline.add(event);
 		return event.id;
@@ -398,11 +419,18 @@ export class TransportInstance
 	 */
 	cancel(after: TransportTime = 0): this {
 		const computedAfter = this.toTicks(after);
-		this._timeline.forEachFrom(computedAfter, (event) =>
-			this.clear(event.id)
+		const afterTick = floor(computedAfter);
+		const clearIfAfter = (eventId: number) => {
+			const item = this._scheduledEvents[eventId.toString()];
+			if (item && GTE(item.time, computedAfter)) {
+				this.clear(eventId);
+			}
+		};
+		this._timeline.forEachFrom(afterTick, (event) =>
+			clearIfAfter(event.id)
 		);
-		this._repeatedEvents.forEachFrom(computedAfter, (event) =>
-			this.clear(event.id)
+		this._repeatedEvents.forEachFrom(afterTick, (event) =>
+			clearIfAfter(event.id)
 		);
 		return this;
 	}
@@ -740,7 +768,7 @@ export class TransportInstance
 			const now = this.now();
 			// the remainder of the current ticks and the subdivision
 			const transportPos = this.getTicksAtTime(now);
-			const remainingTicks = subdivision - (transportPos % subdivision);
+			const remainingTicks = subdivision - mod(transportPos, subdivision);
 			return this._clock.nextTickTime(remainingTicks, now);
 		}
 	}

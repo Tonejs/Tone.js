@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.104](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.107](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,10 @@
 
 ### Bug Fixes
 
+- **TickParam:** guard quadratic solver against float rounding in getTimeOfTick ([#1599](https://github.com/Tonejs/Tone.js/pull/1599)) (`5ce271c`)
+- **TimeBase:** convert "samples" values to the class's units ([#1574](https://github.com/Tonejs/Tone.js/pull/1574)) (`0d3f5a5`)
+- **Transport:** cancel events at or after fractional tick times ([#1597](https://github.com/Tonejs/Tone.js/pull/1597)) (`2f4720e`)
+- **clock:** align TickSource after mid-tick pause and remove repeat drift ([#1598](https://github.com/Tonejs/Tone.js/pull/1598)) (`3aca8da`)
 - **TimeBase:** lengthen dotted notes in frequency units ([#1573](https://github.com/Tonejs/Tone.js/pull/1573)) (`d39b327`)
 - **Frequency:** return the ticks of one period from toTicks() ([#1558](https://github.com/Tonejs/Tone.js/pull/1558)) (`cf3bac2`)
 - reducing seconds -> ticks -> seconds conversions ([#1594](https://github.com/Tonejs/Tone.js/pull/1594)) (`7c677ec`)

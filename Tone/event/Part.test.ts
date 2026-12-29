@@ -279,6 +279,20 @@ describe("Part", () => {
 			});
 		});
 
+		it("can remove an event when time differs within epsilon", async () => {
+			await Offline(({ transport }) => {
+				transport.bpm.value = 90;
+				// 7 eighth-note triplets = 448 ticks, converts via seconds to 447.99999999999994
+				const part = new Part({
+					events: [["448i", "C3"]],
+				});
+				expect(part.length).to.equal(1);
+				part.remove(Time("8t").toSeconds() * 7);
+				expect(part.length).to.equal(0);
+				part.dispose();
+			});
+		});
+
 		it("can remove an event by time and value", async () => {
 			await Offline(() => {
 				const secondEvent = {
@@ -844,6 +858,28 @@ describe("Part", () => {
 				transport.start(0.2).stop(0.61).start(0.8);
 			}, 2);
 			expect(eventTimeIndex).to.equal(8);
+		});
+
+		it("applies epsilon comparisons when updating loop boundaries", async () => {
+			const fired: (string | number)[] = [];
+			await Offline(({ transport }) => {
+				// 120 BPM, 192 PPQ = 384 ticks/s
+				const part = new Part({
+					events: [
+						[0, "start"],
+						[0.25, "mid"],
+						[0.5, "end"],
+					],
+					callback: (_time, value) => fired.push(value),
+				}).start(0);
+				// loopStart a hair above 0 and loopEnd a hair above 0.5 (192 ticks)
+				part.loop = true;
+				part.loopStart = 1e-7 / 384;
+				part.loopEnd = (192 + 1e-7) / 384;
+				transport.start(0);
+			}, 0.9);
+			// "start" should stay included, "end" should be excluded on both iterations
+			expect(fired).to.deep.equal(["start", "mid", "start", "mid"]);
 		});
 
 		it("reports the progress of the loop", async () => {

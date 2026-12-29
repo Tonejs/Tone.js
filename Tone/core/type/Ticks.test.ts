@@ -122,6 +122,25 @@ describe("TicksClass", () => {
 				);
 			});
 		});
+
+		it("can convert from samples", () => {
+			return Offline((context) => {
+				context.transport.bpm.value = 120;
+				// one second is two quarter notes at 120 bpm
+				expect(
+					new TicksClass(
+						context,
+						`${context.sampleRate}samples`
+					).valueOf()
+				).to.equal(context.transport.PPQ * 2);
+				expect(
+					new TicksClass(
+						context,
+						`${context.sampleRate / 2}samples`
+					).valueOf()
+				).to.equal(context.transport.PPQ);
+			});
+		});
 	});
 
 	context("Quantizes values", () => {

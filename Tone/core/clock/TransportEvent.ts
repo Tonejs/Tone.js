@@ -89,9 +89,12 @@ export class TransportEvent {
 	 */
 	invoke(time: Seconds, offset: Ticks = 0): void {
 		if (this.callback && GTE(this._remainderTime, offset)) {
-			const tickDuration = this.transport.bpm.getDurationOfTicks(1, time);
 			const remainder = Math.max(0, this._remainderTime - offset);
-			this.callback(time + remainder * tickDuration);
+			const timeOffset =
+				remainder > 0
+					? remainder * this.transport.bpm.getDurationOfTicks(1, time)
+					: 0;
+			this.callback(time + timeOffset);
 			if (this._once) {
 				this.transport.clear(this.id);
 			}

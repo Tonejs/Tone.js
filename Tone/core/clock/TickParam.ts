@@ -1,6 +1,7 @@
 import { AutomationEvent, Param, ParamOptions } from "../context/Param.js";
 import { Seconds, Ticks, Time, UnitMap, UnitName } from "../type/Units.js";
 import { optionsFromArguments } from "../util/Defaults.js";
+import { EQ } from "../util/Math.js";
 import { Timeline } from "../util/Timeline.js";
 import { isUndef } from "../util/TypeCheck.js";
 
@@ -222,7 +223,7 @@ export class TickParam<
 	getTimeOfTick(tick: Ticks): Seconds {
 		const before = this._events.get(tick, "ticks");
 		const after = this._events.getAfter(tick, "ticks");
-		if (before?.ticks === tick) {
+		if (before && EQ(before.ticks, tick)) {
 			return before.time;
 		} else if (
 			before &&
@@ -234,11 +235,14 @@ export class TickParam<
 			const val1 = after.value;
 			const delta = (val1 - val0) / (after.time - before.time);
 			const k = Math.sqrt(
-				Math.pow(val0, 2) - 2 * delta * (before.ticks - tick)
+				Math.max(
+					0,
+					Math.pow(val0, 2) - 2 * delta * (before.ticks - tick)
+				)
 			);
 			const sol1 = (-val0 + k) / delta;
 			const sol2 = (-val0 - k) / delta;
-			return (sol1 > 0 ? sol1 : sol2) + before.time;
+			return (sol1 >= 0 ? sol1 : sol2) + before.time;
 		} else if (before) {
 			if (before.value === 0) {
 				return Infinity;
