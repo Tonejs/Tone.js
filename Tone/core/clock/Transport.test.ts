@@ -1062,6 +1062,44 @@ describe("Transport", () => {
 			}, 0.3);
 			expect(invocations).to.equal(2);
 		});
+
+		it("fires at the exact start offset on fractional-tick repeat boundaries", async () => {
+			const times: number[] = [];
+			await Offline(({ transport }) => {
+				transport.scheduleRepeat(
+					(time) => {
+						times.push(time);
+					},
+					0.1,
+					0
+				);
+				// At 120 bpm, 0.3s / 0.1s in ticks evaluates to 3.000000000000001
+				transport.start(0, 0.3);
+			}, 0.25);
+			expect(times.length).to.equal(3);
+			expect(times[0]).to.be.closeTo(0, 0.001);
+			expect(times[1]).to.be.closeTo(0.1, 0.001);
+			expect(times[2]).to.be.closeTo(0.2, 0.001);
+		});
+
+		it("does not accumulate drift on fractional-tick repeat intervals", async () => {
+			const times: number[] = [];
+			await Offline(({ transport }) => {
+				transport.bpm.value = 67;
+				transport.scheduleRepeat(
+					(time) => {
+						times.push(time);
+					},
+					0.05,
+					0
+				);
+				transport.start(0);
+			}, 1.01);
+			expect(times.length).to.equal(21);
+			times.forEach((time, i) => {
+				expect(time).to.be.closeTo(i * 0.05, 1e-5);
+			});
+		});
 	});
 
 	context("scheduleOnce", () => {

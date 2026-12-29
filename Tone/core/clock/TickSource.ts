@@ -383,12 +383,12 @@ export class TickSource<
 	}
 
 	/**
-	 * Compute the frequency-tick origin aligned to whole ticks from an offset event.
+	 * Compute the frequency-tick origin aligned to whole ticks from a tick position at a given time.
 	 */
-	private _getTickOrigin(offset: TickSourceOffsetEvent): Ticks {
-		const origin = this.frequency.getTicksAtTime(offset.time);
-		if (!EQ(offset.ticks, Math.round(offset.ticks))) {
-			return origin + (Math.ceil(offset.ticks) - offset.ticks);
+	private _getTickOrigin(time: Seconds, ticks: Ticks): Ticks {
+		const origin = this.frequency.getTicksAtTime(time);
+		if (!EQ(ticks, Math.round(ticks))) {
+			return origin + (Math.ceil(ticks) - ticks);
 		}
 		return origin;
 	}
@@ -426,9 +426,12 @@ export class TickSource<
 		if (lastStateEvent?.state === "started") {
 			const segmentStart = Math.max(lastStateEvent.time, startTime);
 			let activeOffset = this._tickOffset.get(segmentStart);
-			let origin = this.frequency.getTicksAtTime(lastStateEvent.time);
+			let origin: Ticks;
 			if (activeOffset && activeOffset.time >= lastStateEvent.time) {
-				origin = this._getTickOrigin(activeOffset);
+				origin = this._getTickOrigin(
+					activeOffset.time,
+					activeOffset.ticks
+				);
 				if (
 					!EQ(activeOffset.ticks, Math.round(activeOffset.ticks)) &&
 					startTime <= activeOffset.time &&
@@ -439,6 +442,11 @@ export class TickSource<
 						return this;
 					}
 				}
+			} else {
+				origin = this._getTickOrigin(
+					lastStateEvent.time,
+					this.getTicksAtTime(lastStateEvent.time)
+				);
 			}
 			const endTicks = this.frequency.getTicksAtTime(endTime);
 			let step = Math.max(

@@ -78,7 +78,7 @@ export class TransportEvent {
 	/**
 	 * Get the time and remainder time.
 	 */
-	protected get floatTime(): number {
+	protected get _floatTime(): number {
 		return this.time + this._remainderTime;
 	}
 
