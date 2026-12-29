@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.98](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.99](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,7 @@
 
 ### Bug Fixes
 
+- **TransportTime:** keep relative times correct after a tempo change ([#1576](https://github.com/Tonejs/Tone.js/pull/1576)) (`5516513`)
 - **Transport:** events missed at fractional tick start offsets ([#1586](https://github.com/Tonejs/Tone.js/pull/1586)) (`56f7d84`)
 - **PolySynth:** release a note that is played again after releaseAll ([#1578](https://github.com/Tonejs/Tone.js/pull/1578)) (`b4c4559`)
 - **transport:** loop at loopEnd when it converts to just over a whole tick ([#1543](https://github.com/Tonejs/Tone.js/pull/1543)) (`801f45b`)
