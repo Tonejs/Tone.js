@@ -86,8 +86,8 @@ export class TransportRepeatEvent extends TransportEvent {
 	invoke(time: Seconds): void {
 		// create more events if necessary
 		this._createEvents();
-		// call the super class
-		super.invoke(time);
+		// the inner scheduleOnce event already applied the sub-tick remainder
+		super.invoke(time, this._remainderTime);
 	}
 
 	/**
