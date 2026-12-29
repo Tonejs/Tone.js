@@ -44,6 +44,6 @@ export function clamp(value: number, min: number, max: number): number {
  * that integer. Converting seconds to ticks can land a hair under a whole
  * tick (e.g. 447.99999999999994), which Math.floor would put a tick early.
  */
-export function floorEpsilon(value: number): number {
+export function floor(value: number): number {
 	return Math.floor(value + EPSILON);
 }

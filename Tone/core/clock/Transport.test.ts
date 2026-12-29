@@ -372,7 +372,8 @@ describe("Transport", () => {
 				transport.bpm.value = 90;
 				const seconds = Time("8t").toSeconds() * 7;
 				transport.seconds = seconds;
-				transport.schedule(() => {
+				transport.schedule((time) => {
+					expect(time).to.be.at.least(0);
 					wasCalled = true;
 				}, seconds);
 				transport.start();

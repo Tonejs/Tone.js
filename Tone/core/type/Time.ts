@@ -1,4 +1,5 @@
 import { getContext } from "../Global.js";
+import { floor } from "../util/Math.js";
 import { ftom } from "./Conversions.js";
 import {
 	TimeBaseClass,
@@ -134,9 +135,9 @@ export class TimeClass<
 		if (parseFloat(((quarters % 1) * 4).toFixed(3)) >= 4) {
 			quarters = Math.ceil(quarters);
 		}
-		const measures = Math.floor(quarters / this._getTimeSignature());
+		const measures = floor(quarters / this._getTimeSignature());
 		let sixteenths = (quarters % 1) * 4;
-		quarters = Math.floor(quarters) % this._getTimeSignature();
+		quarters = floor(quarters) % this._getTimeSignature();
 		const sixteenthString = sixteenths.toString();
 		if (sixteenthString.length > 3) {
 			// the additional parseFloat removes insignificant trailing zeroes
