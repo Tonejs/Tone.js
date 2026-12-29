@@ -5,7 +5,7 @@ import {
 import { Seconds, Ticks, Time } from "../type/Units.js";
 import { optionsFromArguments } from "../util/Defaults.js";
 import { readOnly } from "../util/Interface.js";
-import { EQ, floor } from "../util/Math.js";
+import { ceil, EQ, floor, LT } from "../util/Math.js";
 import {
 	PlaybackState,
 	StateTimeline,
@@ -451,9 +451,9 @@ export class TickSource<
 			const endTicks = this.frequency.getTicksAtTime(endTime);
 			let step = Math.max(
 				0,
-				Math.ceil(this.frequency.getTicksAtTime(segmentStart) - origin)
+				ceil(this.frequency.getTicksAtTime(segmentStart) - origin)
 			);
-			while (step < endTicks - origin) {
+			while (LT(step, endTicks - origin)) {
 				const time = this.frequency.getTimeOfTick(origin + step);
 				try {
 					callback(time, Math.round(this.getTicksAtTime(time)));

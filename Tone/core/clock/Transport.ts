@@ -32,7 +32,7 @@ import { optionsFromArguments } from "../util/Defaults.js";
 import { Emitter } from "../util/Emitter.js";
 import { readOnly, writable } from "../util/Interface.js";
 import { IntervalTimeline } from "../util/IntervalTimeline.js";
-import { floor, GTE } from "../util/Math.js";
+import { ceil, floor, GTE } from "../util/Math.js";
 import { Timeline } from "../util/Timeline.js";
 import { isArray, isDefined } from "../util/TypeCheck.js";
 import { Clock } from "./Clock.js";
@@ -650,7 +650,7 @@ export class TransportInstance
 			const ticks = this._clock.getTicksAtTime(now);
 			// schedule to start on the next tick, #573
 			const remainingTick = this._clock.frequency.getDurationOfTicks(
-				Math.ceil(ticks) - ticks,
+				Math.max(0, ceil(ticks) - ticks),
 				now
 			);
 			const time = now + remainingTick;

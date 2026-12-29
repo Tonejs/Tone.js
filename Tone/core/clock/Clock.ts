@@ -7,7 +7,7 @@ import { assertContextRunning } from "../util/Debug.js";
 import { optionsFromArguments } from "../util/Defaults.js";
 import { Emitter } from "../util/Emitter.js";
 import { noOp, readOnly } from "../util/Interface.js";
-import { GT } from "../util/Math.js";
+import { ceil, GT } from "../util/Math.js";
 import {
 	PlaybackState,
 	StateTimeline,
@@ -209,7 +209,7 @@ export class Clock<TypeName extends "bpm" | "hertz" = "hertz">
 	 * Starts counting at 0 and increments after the callback is invoked.
 	 */
 	get ticks(): Ticks {
-		return Math.ceil(this.getTicksAtTime(this.now()));
+		return ceil(this.getTicksAtTime(this.now()));
 	}
 	set ticks(t: Ticks) {
 		this._tickSource.ticks = t;

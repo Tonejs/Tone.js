@@ -440,6 +440,23 @@ describe("TickSource", () => {
 			source.dispose();
 		});
 
+		it("visits every tick exactly once across block boundaries within epsilon of a tick", () => {
+			for (const eps of [-1e-8, 0, 1e-8]) {
+				const source = new TickSource(10);
+				source.start(0);
+				const split = 0.5 + eps; // tick 5 sits at 0.5s
+				const ticks: number[] = [];
+				source.forEachTickBetween(0, split, (_time, tick) =>
+					ticks.push(tick)
+				);
+				source.forEachTickBetween(split, 1, (_time, tick) =>
+					ticks.push(tick)
+				);
+				expect(ticks).to.deep.equal([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+				source.dispose();
+			}
+		});
+
 		it("handles multiple start and stop", () => {
 			const source = new TickSource(2);
 			source.start(0.5).stop(2).start(2.5).stop(4.1);
