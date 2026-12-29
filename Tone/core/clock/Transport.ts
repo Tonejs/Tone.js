@@ -398,12 +398,17 @@ export class TransportInstance
 	 */
 	cancel(after: TransportTime = 0): this {
 		const computedAfter = this.toTicks(after);
-		this._timeline.forEachFrom(computedAfter, (event) =>
-			this.clear(event.id)
-		);
-		this._repeatedEvents.forEachFrom(computedAfter, (event) =>
-			this.clear(event.id)
-		);
+		const afterTick = floor(computedAfter);
+		this._timeline.forEachFrom(afterTick, (event) => {
+			if (GTE(event.floatTime, computedAfter)) {
+				this.clear(event.id);
+			}
+		});
+		this._repeatedEvents.forEachFrom(afterTick, (event) => {
+			if (GTE(event.floatTime, computedAfter)) {
+				this.clear(event.id);
+			}
+		});
 		return this;
 	}
 
