@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.87](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.101](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,19 @@
 
 ### Bug Fixes
 
+- reducing seconds -> ticks -> seconds conversions ([#1594](https://github.com/Tonejs/Tone.js/pull/1594)) (`7c677ec`)
+- **TransportTime:** keep relative times correct after a tempo change ([#1576](https://github.com/Tonejs/Tone.js/pull/1576)) (`5516513`)
+- **Transport:** events missed at fractional tick start offsets ([#1586](https://github.com/Tonejs/Tone.js/pull/1586)) (`56f7d84`)
+- **PolySynth:** release a note that is played again after releaseAll ([#1578](https://github.com/Tonejs/Tone.js/pull/1578)) (`b4c4559`)
+- **transport:** loop at loopEnd when it converts to just over a whole tick ([#1543](https://github.com/Tonejs/Tone.js/pull/1543)) (`801f45b`)
+- **Part:** cancel everything when cancel() is called without a time ([#1579](https://github.com/Tonejs/Tone.js/pull/1579)) (`f8c1fac`)
+- **transport:** don't land a tick early when seconds convert to just under a tick ([#1542](https://github.com/Tonejs/Tone.js/pull/1542)) (`c0d6645`)
+- **Solo:** unmute the other instances when a soloed one is disposed ([#1577](https://github.com/Tonejs/Tone.js/pull/1577)) (`2ad85c7`)
+- **ToneAudioWorklet:** keep the channel count fixed in native contexts ([#1591](https://github.com/Tonejs/Tone.js/pull/1591)) (`734c227`)
+- **ToneEvent:** don't throw in get() when value is null ([#1587](https://github.com/Tonejs/Tone.js/pull/1587)) (`6ee5349`)
+- **OnePoleFilter:** keep the filter stable at high frequencies ([#1588](https://github.com/Tonejs/Tone.js/pull/1588)) (`c6c395c`)
+- **Loop:** apply the mute option passed to the constructor ([#1581](https://github.com/Tonejs/Tone.js/pull/1581)) (`baf9dab`)
+- **OmniOscillator:** apply the mute option passed to the constructor ([#1582](https://github.com/Tonejs/Tone.js/pull/1582)) (`beff118`)
 - **Sequence:** reschedule edits to nested events ([#1566](https://github.com/Tonejs/Tone.js/pull/1566)) (`18ff813`)
 - **examples:** update docs links ([#1564](https://github.com/Tonejs/Tone.js/pull/1564)) (`09c4566`)
 - **Sequence:** forward state and cancel() to the internal Part ([#1563](https://github.com/Tonejs/Tone.js/pull/1563)) (`5bacb23`)

@@ -10,6 +10,7 @@ import {
 	Seconds,
 	Ticks,
 	Time,
+	TimeObject,
 } from "./Units.js";
 
 export type TimeValue = Time | TimeBaseClass<any, any>;
@@ -93,6 +94,47 @@ export abstract class TimeBaseClass<
 	}
 
 	/**
+	 * Convert a musical expression (`m`, `n`, `t`, `tr`) into beats,
+	 * or return `null` for non-musical units.
+	 */
+	protected _beatsForExpression(
+		unit: string,
+		captures: string[]
+	): number | null {
+		switch (unit) {
+			case "m":
+				return parseInt(captures[0], 10) * this._getTimeSignature();
+			case "n": {
+				const numericValue = parseInt(captures[0], 10);
+				const scalar = captures[1] === "." ? 1.5 : 1;
+				const beats =
+					numericValue === 1
+						? this._getTimeSignature()
+						: 4 / numericValue;
+				return beats * scalar;
+			}
+			case "t":
+				return 8 / (parseInt(captures[0], 10) * 3);
+			case "tr": {
+				const [m, q, s] = captures;
+				let total = 0;
+				if (m && m !== "0") {
+					total += this._getTimeSignature() * parseFloat(m);
+				}
+				if (q && q !== "0") {
+					total += parseFloat(q);
+				}
+				if (s && s !== "0") {
+					total += parseFloat(s) / 4;
+				}
+				return total;
+			}
+			default:
+				return null;
+		}
+	}
+
+	/**
 	 * All of the time encoding expressions
 	 */
 	protected _getExpressions(): TimeExpression<Type> {
@@ -112,24 +154,16 @@ export abstract class TimeBaseClass<
 			m: {
 				method: (value) => {
 					return this._beatsToUnits(
-						parseInt(value, 10) * this._getTimeSignature()
+						this._beatsForExpression("m", [value]) as number
 					);
 				},
 				regexp: /^(\d+)m$/i,
 			},
 			n: {
 				method: (value: string, dot: string) => {
-					const numericValue = parseInt(value, 10);
-					const scalar = dot === "." ? 1.5 : 1;
-					// scale the beats rather than the result so that the dot
-					// lengthens the note in any unit (e.g. a lower frequency)
-					if (numericValue === 1) {
-						return this._beatsToUnits(
-							this._getTimeSignature() * scalar
-						);
-					} else {
-						return this._beatsToUnits((4 / numericValue) * scalar);
-					}
+					return this._beatsToUnits(
+						this._beatsForExpression("n", [value, dot]) as number
+					);
 				},
 				regexp: /^(\d+)n(\.?)$/i,
 			},
@@ -157,28 +191,17 @@ export abstract class TimeBaseClass<
 			},
 			t: {
 				method: (value) => {
-					const numericValue = parseInt(value, 10);
 					return this._beatsToUnits(
-						8 / (Math.floor(numericValue) * 3)
+						this._beatsForExpression("t", [value]) as number
 					);
 				},
 				regexp: /^(\d+)t$/i,
 			},
 			tr: {
 				method: (m: string, q: string, s: string) => {
-					let total = 0;
-					if (m && m !== "0") {
-						total += this._beatsToUnits(
-							this._getTimeSignature() * parseFloat(m)
-						);
-					}
-					if (q && q !== "0") {
-						total += this._beatsToUnits(parseFloat(q));
-					}
-					if (s && s !== "0") {
-						total += this._beatsToUnits(parseFloat(s) / 4);
-					}
-					return total as Type;
+					return this._beatsToUnits(
+						this._beatsForExpression("tr", [m, q, s]) as number
+					);
 				},
 				regexp: /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?):?(\d+(?:\.\d+)?)?$/,
 			},
@@ -190,6 +213,59 @@ export abstract class TimeBaseClass<
 	//-------------------------------------
 
 	/**
+	 * Match `_val` against `_expressions` (respecting any explicit `_units`)
+	 * and return the matched unit name and capture groups.
+	 */
+	protected _matchExpression(): {
+		unit: string;
+		captures: string[];
+	} | null {
+		if (isUndef(this._val) || isObject(this._val)) {
+			return null;
+		}
+		const trimmed = this._val.toString().trim();
+		let unit: string | undefined = this._units;
+		if (isString(this._val) && isUndef(unit)) {
+			for (const unitName in this._expressions) {
+				if (this._expressions[unitName].regexp.test(trimmed)) {
+					unit = unitName;
+					break;
+				}
+			}
+		}
+		if (isDefined(unit)) {
+			const expr = this._expressions[unit];
+			const matching = trimmed.match(expr.regexp);
+			return {
+				captures: matching ? matching.slice(1) : [String(this._val)],
+				unit,
+			};
+		}
+		return null;
+	}
+
+	/**
+	 * Evaluate each entry in a TimeObject using `evaluate` and return the weighted sum.
+	 */
+	protected _evaluateObject(
+		evaluate: (time: TimeBaseClass<Type, Unit>) => number
+	): number {
+		let total = 0;
+		const obj = this._val as TimeObject;
+		const ctor = this.constructor as new (
+			context: BaseContext,
+			value: TimeValue
+		) => TimeBaseClass<Type, Unit>;
+		for (const typeName in obj) {
+			const quantity = obj[typeName];
+			if (isDefined(quantity)) {
+				total += evaluate(new ctor(this.context, typeName)) * quantity;
+			}
+		}
+		return total;
+	}
+
+	/**
 	 * Evaluate the time value. Returns the time in seconds.
 	 */
 	valueOf(): Type {
@@ -198,38 +274,16 @@ export abstract class TimeBaseClass<
 		}
 		if (isUndef(this._val)) {
 			return this._noArg();
-		} else if (isString(this._val) && isUndef(this._units)) {
-			for (const units in this._expressions) {
-				if (this._expressions[units].regexp.test(this._val.trim())) {
-					this._units = units as Unit;
-					break;
-				}
-			}
 		} else if (isObject(this._val)) {
-			let total = 0;
-			for (const typeName in this._val) {
-				if (isDefined(this._val[typeName])) {
-					const quantity = this._val[typeName];
-					const time =
-						// @ts-ignore
-						new this.constructor(this.context, typeName).valueOf() *
-						quantity;
-					total += time;
-				}
-			}
-			return total as Type;
+			return this._evaluateObject((t) => t.valueOf()) as Type;
 		}
-		if (isDefined(this._units)) {
-			const expr = this._expressions[this._units];
-			const matching = this._val.toString().trim().match(expr.regexp);
-			if (matching) {
-				return expr.method.apply(
-					this,
-					matching.slice(1) as [string, ...string[]]
-				);
-			} else {
-				return expr.method.call(this, String(this._val));
-			}
+		const matched = this._matchExpression();
+		if (matched) {
+			const expr = this._expressions[matched.unit];
+			return expr.method.apply(
+				this,
+				matched.captures as [string, ...string[]]
+			);
 		} else if (isString(this._val)) {
 			return parseFloat(this._val) as Type;
 		} else {
