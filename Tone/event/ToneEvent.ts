@@ -102,6 +102,11 @@ export class ToneEvent<ValueType = any> extends ToneWithContext<
 	protected _playbackRate: Positive;
 
 	/**
+	 * The listener for the Transport's "cancel" event, added on the first start
+	 */
+	private _onTransportCancel?: (after: Seconds) => void;
+
+	/**
 	 * A delay time from when the event is scheduled to start
 	 */
 	protected _startOffset: Ticks = 0;
@@ -302,6 +307,7 @@ export class ToneEvent<ValueType = any> extends ToneWithContext<
 	): this {
 		const ticks = this.toTicks(time);
 		if (this._state.getValueAtTime(ticks) === "stopped") {
+			this._followTransportCancel();
 			this._state.add({
 				id: -1,
 				offset: this.toTicks(offset),
@@ -346,6 +352,28 @@ export class ToneEvent<ValueType = any> extends ToneWithContext<
 		});
 		this._state.cancel(ticks);
 		return this;
+	}
+
+	/**
+	 * Drop the starts which are removed by Transport.cancel, so that
+	 * the event can be started again at the same time.
+	 */
+	protected _followTransportCancel(): void {
+		if (this._onTransportCancel) {
+			return;
+		}
+		this._onTransportCancel = (after) => {
+			let firstStart = Infinity;
+			this._state.forEachFrom(this.toTicks(after), (event) => {
+				if (event.state === "started") {
+					firstStart = Math.min(firstStart, event.time);
+				}
+			});
+			if (firstStart !== Infinity) {
+				this.cancel(new TicksClass(this.context, firstStart));
+			}
+		};
+		this.context.transport.on("cancel", this._onTransportCancel);
 	}
 
 	/**
@@ -461,6 +489,9 @@ export class ToneEvent<ValueType = any> extends ToneWithContext<
 
 	dispose(): this {
 		super.dispose();
+		if (this._onTransportCancel) {
+			this.context.transport.off("cancel", this._onTransportCancel);
+		}
 		this.cancel();
 		this._state.dispose();
 		return this;

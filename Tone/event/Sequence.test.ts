@@ -225,6 +225,27 @@ describe("Sequence", () => {
 			});
 		});
 
+		it("can be started again after transport.cancel", async () => {
+			const invokedAt: number[] = [];
+			await Offline(({ transport }) => {
+				const event = new Sequence(
+					(time) => invokedAt.push(time),
+					["C4"],
+					"1m"
+				).start(0);
+				transport.start(0);
+				return atTime(0.1, () => {
+					transport.stop();
+					transport.cancel();
+					event.start(0);
+					transport.start(0.2);
+				});
+			}, 0.3);
+			expect(invokedAt.length).to.equal(2);
+			expect(invokedAt[0]).to.be.closeTo(0, 0.01);
+			expect(invokedAt[1]).to.be.closeTo(0.2, 0.01);
+		});
+
 		it("can cancel a scheduled stop", async () => {
 			const values: number[] = [];
 			await Offline(({ transport }) => {
