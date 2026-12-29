@@ -194,12 +194,6 @@ export class Sampler extends Instrument<SamplerOptions> {
 		this._loop = options.loop;
 		this._loopStart = options.loopStart;
 		this._loopEnd = options.loopEnd;
-
-		// invoke the callback if it's already loaded
-		if (this._buffers.loaded) {
-			// invoke onload deferred
-			Promise.resolve().then(options.onload);
-		}
 	}
 
 	static getDefaults(): SamplerOptions {

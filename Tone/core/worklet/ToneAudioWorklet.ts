@@ -29,9 +29,13 @@ export abstract class ToneAudioWorklet<
 	protected _dummyParam: AudioParam;
 
 	/**
-	 * The constructor options for the node
+	 * The constructor options for the node. The number of channels is fixed, as
+	 * in standardized-audio-context, so that a processor which keeps a state per
+	 * channel does not lose channels while nothing is playing.
 	 */
-	protected workletOptions: Partial<AudioWorkletNodeOptions> = {};
+	protected workletOptions: Partial<AudioWorkletNodeOptions> = {
+		channelCountMode: "explicit",
+	};
 
 	/**
 	 * Get the name of the audio worklet

@@ -27,8 +27,9 @@ describe("FFT", () => {
 		fft.dispose();
 	});
 
-	it("can set the smoothing", () => {
-		const fft = new FFT(512);
+	it("can set the smoothing in the constructor and afterwards", () => {
+		const fft = new FFT({ smoothing: 0 });
+		expect(fft.smoothing).to.equal(0);
 		fft.smoothing = 0.2;
 		expect(fft.smoothing).to.equal(0.2);
 		fft.dispose();

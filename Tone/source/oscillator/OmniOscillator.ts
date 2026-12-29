@@ -135,6 +135,8 @@ export class OmniOscillator<OscType extends AnyOscillator>
 
 		// set the options
 		this.set(options);
+		// setting the volume turns the mute off, so apply the mute last
+		this.mute = options.mute;
 	}
 
 	static getDefaults(): OmniOscillatorOptions {

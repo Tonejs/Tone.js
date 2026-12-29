@@ -36,7 +36,6 @@ export function immediate(): Seconds {
 /**
  * The Transport object belonging to the global Tone.js Context.
  * @see {@link TransportInstance}
- * @category Core
  * @deprecated Use {@link getTransport} instead
  */
 export const Transport = getContext().transport;
@@ -53,7 +52,6 @@ export function getTransport(): TransportInstance {
 /**
  * The Destination (output) belonging to the global Tone.js Context.
  * @see {@link DestinationInstance}
- * @category Core
  * @deprecated Use {@link getDestination} instead
  */
 export const Destination = getContext().destination;
@@ -74,7 +72,6 @@ export function getDestination(): DestinationInstance {
 
 /**
  * The {@link ListenerInstance} belonging to the global Tone.js Context.
- * @category Core
  * @deprecated Use {@link getListener} instead
  */
 export const Listener = getContext().listener;
@@ -90,7 +87,6 @@ export function getListener(): ListenerInstance {
 /**
  * Draw is used to synchronize the draw frame with the Transport's callbacks.
  * @see {@link DrawInstance}
- * @category Core
  * @deprecated Use {@link getDraw} instead
  */
 export const Draw = getContext().draw;

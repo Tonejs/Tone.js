@@ -89,6 +89,34 @@ describe("Emitter", () => {
 		emitter.dispose();
 	});
 
+	it("does not invoke a 'once' callback again when it re-emits its own event", () => {
+		const emitter = new Emitter();
+		let count = 0;
+		emitter.once("something", () => {
+			count++;
+			// should have no effect
+			emitter.emit("something");
+		});
+		emitter.emit("something");
+		expect(count).to.equal(1);
+		emitter.dispose();
+	});
+
+	it("removes a 'once' callback even when it throws", () => {
+		const emitter = new Emitter();
+		let count = 0;
+		emitter.once("something", () => {
+			count++;
+			throw new Error("once callback failed");
+		});
+		expect(() => emitter.emit("something")).to.throw(
+			"once callback failed"
+		);
+		emitter.emit("something");
+		expect(count).to.equal(1);
+		emitter.dispose();
+	});
+
 	it("can pass arguments to the callback", (done) => {
 		const emitter = new Emitter();
 		emitter.on("something", (arg0, arg1) => {

@@ -1,4 +1,5 @@
 import { getContext } from "../Global.js";
+import { floor } from "../util/Math.js";
 import { intervalToFrequencyRatio, mtof } from "./Conversions.js";
 import { ftom, getA4, setA4 } from "./Conversions.js";
 import { TimeClass } from "./Time.js";
@@ -66,13 +67,17 @@ export class FrequencyClass<Type extends number = Hertz> extends TimeClass<
 				},
 			},
 			note: {
-				regexp: /^([a-g]{1}(?:b|#|##|x|bb|###|#x|x#|bbb)?)(-?[0-9]+)/i,
+				regexp: /^([a-g]{1}(?:b|#|♭|♯|##|x|bb|###|#x|x#|bbb)?)(-?[0-9]+)/i,
 				method(
 					this: TimeBaseClass<any, any>,
 					pitch: string,
 					octave: string
 				): number {
-					const index = noteToScaleIndex[pitch.toLowerCase()];
+					const spelling = pitch
+						.toLowerCase()
+						.replace("♭", "b")
+						.replace("♯", "#");
+					const index = noteToScaleIndex[spelling];
 					const noteNumber = index + (parseInt(octave, 10) + 1) * 12;
 					if (this.defaultUnits === "midi") {
 						return noteNumber;
@@ -179,7 +184,7 @@ export class FrequencyClass<Type extends number = Hertz> extends TimeClass<
 	toTicks(): Ticks {
 		const quarterTime = this._beatsToUnits(1);
 		const quarters = this.valueOf() / quarterTime;
-		return Math.floor(quarters * this._getPPQ());
+		return floor(quarters * this._getPPQ());
 	}
 
 	//-------------------------------------

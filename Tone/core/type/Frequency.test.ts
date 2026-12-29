@@ -4,6 +4,7 @@ import { Midi as TonalMidi, Note } from "tonal";
 import { BasicTests } from "../../../test/helper/Basic.js";
 import { Offline } from "../../../test/helper/Offline.js";
 import { getContext } from "../Global.js";
+import { isNote } from "../util/TypeCheck.js";
 import { Frequency, FrequencyClass } from "./Frequency.js";
 import { Midi } from "./Midi.js";
 import { Ticks } from "./Ticks.js";
@@ -155,6 +156,15 @@ describe("FrequencyClass", () => {
 		it("evaluates hz", () => {
 			expect(Frequency(48, "hz").valueOf()).to.equal(48);
 			expect(Frequency(480, "hz").valueOf()).to.equal(480);
+		});
+
+		it("accepts sharp and flat symbols in note names", () => {
+			expect(isNote("F♯4")).to.be.true;
+			expect(isNote("B♭-1")).to.be.true;
+			expect(Frequency("F♯4").toFrequency()).to.equal(
+				Frequency("F#4").toFrequency()
+			);
+			expect(Midi("B♭-1").toMidi()).to.equal(Midi("Bb-1").toMidi());
 		});
 
 		it("can convert notes into frequencies", () => {

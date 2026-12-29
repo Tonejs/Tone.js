@@ -51,9 +51,10 @@ export class ToneExample extends LitElement {
 
 	static override styles = css`
 		:host {
-			--top-bar-height: 52px;
-			--sidebar-width: 200px;
-			--controls-width: 280px;
+			--top-bar-height: 4rem;
+			--top-bar-pad-x: 1.5rem;
+			--sidebar-width: 18.75rem;
+			--controls-width: 18.75rem;
 			display: block;
 			font-family: ${font};
 		}
@@ -70,7 +71,7 @@ export class ToneExample extends LitElement {
 			z-index: 10;
 			height: var(--top-bar-height);
 			box-sizing: border-box;
-			padding: 0 15px;
+			padding: 0 var(--top-bar-pad-x);
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
@@ -79,7 +80,7 @@ export class ToneExample extends LitElement {
 		}
 
 		#home {
-			font-size: 1.2em;
+			font-size: 1.5rem;
 			text-decoration: none;
 			color: black;
 		}
@@ -123,13 +124,14 @@ export class ToneExample extends LitElement {
 		tone-sidebar {
 			left: 0;
 			width: var(--sidebar-width);
+			max-width: 100%;
 			overflow-x: hidden;
 		}
 
 		#controls {
 			right: 0;
 			width: var(--controls-width);
-			padding: 0 10px;
+			padding: 0 1rem;
 			background-color: white;
 			border-left: 1px solid ${lightGray};
 		}
@@ -167,7 +169,7 @@ export class ToneExample extends LitElement {
 		}
 
 		/* the controls go below the example */
-		@media (max-width: 1100px) {
+		@media (width < 72rem) {
 			main.has-controls {
 				margin-right: 0px;
 			}
@@ -216,7 +218,16 @@ export class ToneExample extends LitElement {
 		}
 
 		/* the list of examples opens from the menu button */
-		@media (max-width: 760px) {
+		@media (width < 50rem) {
+			:host {
+				--top-bar-height: 3.5rem;
+				--top-bar-pad-x: 1rem;
+			}
+
+			#home {
+				font-size: 1.25rem;
+			}
+
 			#menu {
 				display: flex;
 			}

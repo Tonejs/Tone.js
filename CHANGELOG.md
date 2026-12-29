@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.72](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.93](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,21 @@
 
 ### Bug Fixes
 
+- **Solo:** unmute the other instances when a soloed one is disposed ([#1577](https://github.com/Tonejs/Tone.js/pull/1577)) (`2ad85c7`)
+- **ToneAudioWorklet:** keep the channel count fixed in native contexts ([#1591](https://github.com/Tonejs/Tone.js/pull/1591)) (`734c227`)
+- **ToneEvent:** don't throw in get() when value is null ([#1587](https://github.com/Tonejs/Tone.js/pull/1587)) (`6ee5349`)
+- **OnePoleFilter:** keep the filter stable at high frequencies ([#1588](https://github.com/Tonejs/Tone.js/pull/1588)) (`c6c395c`)
+- **Loop:** apply the mute option passed to the constructor ([#1581](https://github.com/Tonejs/Tone.js/pull/1581)) (`baf9dab`)
+- **OmniOscillator:** apply the mute option passed to the constructor ([#1582](https://github.com/Tonejs/Tone.js/pull/1582)) (`beff118`)
+- **Sequence:** reschedule edits to nested events ([#1566](https://github.com/Tonejs/Tone.js/pull/1566)) (`18ff813`)
+- **examples:** update docs links ([#1564](https://github.com/Tonejs/Tone.js/pull/1564)) (`09c4566`)
+- **Sequence:** forward state and cancel() to the internal Part ([#1563](https://github.com/Tonejs/Tone.js/pull/1563)) (`5bacb23`)
+- **Emitter:** remove once callback before invoking it ([#1562](https://github.com/Tonejs/Tone.js/pull/1562)) (`792db77`)
+- **Param:** evaluate chained setTargetAtTime curves in getValueAtTime ([#1559](https://github.com/Tonejs/Tone.js/pull/1559)) (`71b058f`)
+- linearRampToValue when time is the same on TickSignal ([#1561](https://github.com/Tonejs/Tone.js/pull/1561)) (`f99515b`)
+- finish loading mixed sample sources ([#1551](https://github.com/Tonejs/Tone.js/pull/1551)) (`6359d4a`)
+- use the smoothing passed to FFT ([#1550](https://github.com/Tonejs/Tone.js/pull/1550)) (`885db1d`)
+- **PatternGenerator:** play both values in alternateUp and alternateDown ([#1546](https://github.com/Tonejs/Tone.js/pull/1546)) (`8d6e28a`)
 - **recorder:** resolve start promise when resuming ([#1532](https://github.com/Tonejs/Tone.js/pull/1532)) (`6869419`)
 - **Time:** carry sixteenths that round up to 4 into the next beat ([#1540](https://github.com/Tonejs/Tone.js/pull/1540)) (`7e1389f`)
 - Setting Constant Source Nodes to 0 ([#1535](https://github.com/Tonejs/Tone.js/pull/1535)) (`72efcb5`)
@@ -61,12 +76,14 @@
 
 ### Documentation
 
+- Don't expose deprecated items by removing Category tag ([#1552](https://github.com/Tonejs/Tone.js/pull/1552)) (`47f49da`)
 - Fix typo in effectSend comment ([#1398](https://github.com/Tonejs/Tone.js/pull/1398)) (`8f019fc`)
 - update clock docs (`ee43c94`)
 - Export Transport, Destination, Listener and Draw ([#1371](https://github.com/Tonejs/Tone.js/pull/1371)) (`fdaf8c1`)
 
 ### Chores
 
+- **deps:** Bump websocket-driver and webpack-dev-server ([#1553](https://github.com/Tonejs/Tone.js/pull/1553)) (`72b45c6`)
 - Updating examples testers ([#1539](https://github.com/Tonejs/Tone.js/pull/1539)) (`917514f`)
 - **deps:** Bump @simple-git/argv-parser and simple-git ([#1519](https://github.com/Tonejs/Tone.js/pull/1519)) (`59f486c`)
 - **deps:** Bump serialize-javascript and mocha ([#1494](https://github.com/Tonejs/Tone.js/pull/1494)) (`2610ef9`)

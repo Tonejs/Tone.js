@@ -136,6 +136,25 @@ describe("Timeline", () => {
 		sched.dispose();
 	});
 
+	it("can get previousEvent and remove events within rounding error of the same time", () => {
+		const sched = new Timeline();
+		const event0 = { time: 0 };
+		const event1 = { time: 0.3 };
+		const event2 = { time: 0.1 + 0.2 }; // 0.30000000000000004
+		const event3 = { time: 0.1 + 0.2 };
+		sched.add(event0);
+		sched.add(event1);
+		sched.add(event2);
+		sched.add(event3);
+		expect(sched.previousEvent(event3)).to.equal(event2);
+		expect(sched.previousEvent(event2)).to.equal(event1);
+		expect(sched.previousEvent(event1)).to.equal(event0);
+		sched.remove(event1);
+		expect(sched.length).to.equal(3);
+		expect(sched.previousEvent(event2)).to.equal(event0);
+		sched.dispose();
+	});
+
 	it("can get the scheduled event at the given time", () => {
 		const sched = new Timeline<StateTimelineEvent>();
 		sched.add({
