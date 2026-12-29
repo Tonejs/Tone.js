@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.93](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.94](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,7 @@
 
 ### Bug Fixes
 
+- **transport:** don't land a tick early when seconds convert to just under a tick ([#1542](https://github.com/Tonejs/Tone.js/pull/1542)) (`c0d6645`)
 - **Solo:** unmute the other instances when a soloed one is disposed ([#1577](https://github.com/Tonejs/Tone.js/pull/1577)) (`2ad85c7`)
 - **ToneAudioWorklet:** keep the channel count fixed in native contexts ([#1591](https://github.com/Tonejs/Tone.js/pull/1591)) (`734c227`)
 - **ToneEvent:** don't throw in get() when value is null ([#1587](https://github.com/Tonejs/Tone.js/pull/1587)) (`6ee5349`)
