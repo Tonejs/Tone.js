@@ -321,7 +321,7 @@ export class TransportInstance
 		callback: TransportCallback,
 		interval: Time | TimeClass,
 		startTime?: TransportTime | TransportTimeClass,
-		duration: Time = Infinity
+		duration: Time | TimeClass = Infinity
 	): number {
 		const event = new TransportRepeatEvent(this, {
 			callback,

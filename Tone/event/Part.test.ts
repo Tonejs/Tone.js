@@ -172,6 +172,30 @@ describe("Part", () => {
 			expect(invokedAt[2]).to.be.closeTo(0.5, 0.01);
 		});
 
+		it("cancels a part started with an offset", async () => {
+			await Offline(({ transport }) => {
+				const part = new Part(() => {
+					throw new Error("should not be called");
+				}, [0, 1]).start(0, 0.9);
+				part.cancel(0);
+				expect(part.state).to.equal("stopped");
+				transport.start(0);
+			}, 0.3);
+		});
+
+		it("cancels a looping part started with an offset via transport.cancel(0)", async () => {
+			await Offline(({ transport }) => {
+				const part = new Part(() => {
+					throw new Error("should not be called");
+				}, [0, 0.25]);
+				part.loop = true;
+				part.loopEnd = 0.5;
+				part.start(0, 1.05);
+				transport.cancel(0);
+				transport.start(0);
+			}, 0.6);
+		});
+
 		it("can add an event as a time and value", async () => {
 			await Offline(() => {
 				const part = new Part();

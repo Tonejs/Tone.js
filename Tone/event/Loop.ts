@@ -94,10 +94,11 @@ export class Loop<
 
 	/**
 	 * Start the loop at the specified time along the Transport's timeline.
-	 * @param  time  When to start the Loop.
+	 * @param  time    When to start the Loop.
+	 * @param  offset  The offset from the start of the Loop interval.
 	 */
-	start(time?: TransportTime): this {
-		this._event.start(time);
+	start(time?: TransportTime, offset?: Time): this {
+		this._event.start(time, offset);
 		return this;
 	}
 
