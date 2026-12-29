@@ -272,9 +272,10 @@ export class TransportInstance
 		}
 		// invoke the timeline events scheduled on this tick
 		enterScheduledCallback(true);
-		const tick = Math.floor(ticks);
+		const tick = floor(ticks);
+		const tickOffset = Math.max(0, ticks - tick);
 		this._timeline.forEachAtTime(tick, (event) =>
-			event.invoke(tickTime, ticks - tick)
+			event.invoke(tickTime, tickOffset)
 		);
 		enterScheduledCallback(false);
 	}

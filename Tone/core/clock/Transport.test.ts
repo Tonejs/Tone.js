@@ -627,6 +627,27 @@ describe("Transport", () => {
 			expect(times[1]).to.be.closeTo(0.25 / 384, 1e-8);
 		});
 
+		it("fires once when starting at a float-drifted tick boundary or fractional offset at 90 bpm", async () => {
+			const boundaryTimes: number[] = [];
+			await Offline(({ transport }) => {
+				transport.bpm.value = 90;
+				const offset = Time("8t").toSeconds() * 7; // 447.99999999999994 ticks
+				transport.schedule((time) => boundaryTimes.push(time), offset);
+				transport.start(0.01, offset);
+			}, 0.05);
+			expect(boundaryTimes).to.have.length(1);
+			expect(boundaryTimes[0]).to.be.closeTo(0.01, 1e-6);
+
+			const fractionalTimes: number[] = [];
+			await Offline(({ transport }) => {
+				transport.bpm.value = 90;
+				transport.schedule((time) => fractionalTimes.push(time), 0.7);
+				transport.start(0.01, 0.7);
+			}, 0.05);
+			expect(fractionalTimes).to.have.length(1);
+			expect(fractionalTimes[0]).to.be.closeTo(0.01, 1e-6);
+		});
+
 		it("can schedule an event on the timeline", () => {
 			return Offline((context) => {
 				const transport = new TransportInstance({ context });

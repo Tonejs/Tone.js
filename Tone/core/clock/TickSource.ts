@@ -5,6 +5,7 @@ import {
 import { Seconds, Ticks, Time } from "../type/Units.js";
 import { optionsFromArguments } from "../util/Defaults.js";
 import { readOnly } from "../util/Interface.js";
+import { EQ } from "../util/Math.js";
 import {
 	PlaybackState,
 	StateTimeline,
@@ -417,7 +418,7 @@ export class TickSource<
 			// Visit an explicit fractional offset once, then continue on whole ticks.
 			if (
 				offset?.time === lastStateEvent.time &&
-				!Number.isInteger(offset.ticks)
+				!EQ(offset.ticks, Math.round(offset.ticks))
 			) {
 				if (
 					startTime <= lastStateEvent.time &&
