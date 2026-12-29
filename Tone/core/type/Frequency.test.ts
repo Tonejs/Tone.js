@@ -106,6 +106,14 @@ describe("FrequencyClass", () => {
 				expect(Frequency("4n").valueOf()).to.equal(2);
 				expect(Frequency("8n").valueOf()).to.equal(4);
 				expect(Frequency(16, "n").valueOf()).to.equal(8);
+				// a dotted note lasts 1.5 times as long, so its frequency is lower
+				expect(Frequency("4n.").valueOf()).to.be.closeTo(4 / 3, 0.0001);
+				expect(Frequency("8n.").valueOf()).to.be.closeTo(8 / 3, 0.0001);
+				expect(Frequency("1n.").valueOf()).to.be.closeTo(1 / 3, 0.0001);
+				expect(Frequency("4n.").toSeconds()).to.be.closeTo(
+					Time("4n.").toSeconds(),
+					0.0001
+				);
 				transport.bpm.value = 60;
 				transport.timeSignature = [5, 4];
 				expect(Frequency("1m").valueOf()).to.equal(1 / 5);
