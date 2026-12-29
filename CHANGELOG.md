@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.96](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.97](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,7 @@
 
 ### Bug Fixes
 
+- **PolySynth:** release a note that is played again after releaseAll ([#1578](https://github.com/Tonejs/Tone.js/pull/1578)) (`b4c4559`)
 - **transport:** loop at loopEnd when it converts to just over a whole tick ([#1543](https://github.com/Tonejs/Tone.js/pull/1543)) (`801f45b`)
 - **Part:** cancel everything when cancel() is called without a time ([#1579](https://github.com/Tonejs/Tone.js/pull/1579)) (`f8c1fac`)
 - **transport:** don't land a tick early when seconds convert to just under a tick ([#1542](https://github.com/Tonejs/Tone.js/pull/1542)) (`c0d6645`)
