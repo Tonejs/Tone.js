@@ -12,6 +12,7 @@ import {
 } from "../../../test/helper/Offline.js";
 import { Synth } from "../../instrument/Synth.js";
 import { Signal } from "../../signal/Signal.js";
+import { Ticks } from "../type/Ticks.js";
 import { Time } from "../type/Time.js";
 import { TransportTime } from "../type/TransportTime.js";
 import { noOp } from "../util/Interface.js";
@@ -755,6 +756,64 @@ describe("Transport", () => {
 				transport.cancel(0);
 				transport.start(0);
 			});
+		});
+
+		it("cancels scheduled and scheduleOnce events at or after a fractional tick", async () => {
+			const fired: number[] = [];
+			await Offline((context) => {
+				const transport = new TransportInstance({ context });
+				// 120 BPM, 192 PPQ = 384 ticks/s; 0.1s is 38.4 ticks.
+				// Schedule out of sub-tick order within tick 38 to verify
+				// filtering does not depend on insertion order.
+				transport.schedule(() => fired.push(39), 39 / 384);
+				transport.schedule(() => fired.push(38.8), 38.8 / 384);
+				transport.scheduleOnce(() => fired.push(38.4), 0.1);
+				transport.schedule(() => fired.push(38.4), 0.1);
+				transport.scheduleOnce(() => fired.push(38.1), 38.1 / 384);
+				transport.cancel(0.1);
+				transport.start(0);
+			}, 0.15);
+			expect(fired).to.deep.equal([38.1]);
+		});
+
+		it("cancels scheduleRepeat events starting at or after a fractional tick", async () => {
+			const cancelledFired: number[] = [];
+			const keptFired: number[] = [];
+			await Offline((context) => {
+				const transport = new TransportInstance({ context });
+				// 0.1s = 38.4 ticks at 120 BPM, 192 PPQ
+				transport.scheduleRepeat(
+					(time) => cancelledFired.push(time),
+					0.05,
+					0.1
+				);
+				transport.scheduleRepeat(
+					(time) => keptFired.push(time),
+					0.05,
+					38.1 / 384
+				);
+				transport.cancel(0.1);
+				transport.start(0);
+			}, 0.24);
+			expect(cancelledFired).to.deep.equal([]);
+			expect(keptFired).to.have.lengthOf(3);
+			expect(keptFired[0]).to.be.closeTo(38.1 / 384, 0.005);
+		});
+
+		it("cancels an event on a tick boundary when after converts just under it", async () => {
+			const fired: string[] = [];
+			await Offline(({ transport }) => {
+				transport.bpm.value = 130;
+				// 3 sixteenth notes is 144 ticks ("0:0:3"), which converts via seconds
+				// to 143.99999999999997 ticks
+				const boundary = Time("16n").toSeconds() * 3;
+				transport.schedule(() => fired.push("before"), Ticks(143.5));
+				transport.schedule(() => fired.push("at-seconds"), boundary);
+				transport.schedule(() => fired.push("at-musical"), "0:0:3");
+				transport.cancel(boundary);
+				transport.start(0, "143i");
+			}, 0.05);
+			expect(fired).to.deep.equal(["before"]);
 		});
 
 		it("scheduled event anywhere along the timeline", async () => {
