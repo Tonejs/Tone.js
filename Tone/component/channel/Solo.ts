@@ -43,10 +43,7 @@ export class Solo extends ToneAudioNode<SoloOptions> {
 			context: this.context,
 		});
 
-		if (!Solo._allSolos.has(this.context)) {
-			Solo._allSolos.set(this.context, new Set());
-		}
-		(Solo._allSolos.get(this.context) as Set<Solo>).add(this);
+		this._allSolos.add(this);
 
 		// set initially
 		this.solo = options.solo;
@@ -61,12 +58,36 @@ export class Solo extends ToneAudioNode<SoloOptions> {
 	/**
 	 * Hold all of the solo'ed tracks belonging to a specific context
 	 */
-	private static _allSolos: Map<BaseContext, Set<Solo>> = new Map();
+	private static _allSolos: WeakMap<BaseContext, Set<Solo>> = new WeakMap();
 
 	/**
 	 * Hold the currently solo'ed instance(s)
 	 */
-	private static _soloed: Map<BaseContext, Set<Solo>> = new Map();
+	private static _soloed: WeakMap<BaseContext, Set<Solo>> = new WeakMap();
+
+	/**
+	 * All Solo instances belonging to this context
+	 */
+	private get _allSolos(): Set<Solo> {
+		let allSolos = Solo._allSolos.get(this.context);
+		if (!allSolos) {
+			allSolos = new Set();
+			Solo._allSolos.set(this.context, allSolos);
+		}
+		return allSolos;
+	}
+
+	/**
+	 * Currently soloed instances belonging to this context
+	 */
+	private get _soloed(): Set<Solo> {
+		let soloed = Solo._soloed.get(this.context);
+		if (!soloed) {
+			soloed = new Set();
+			Solo._soloed.set(this.context, soloed);
+		}
+		return soloed;
+	}
 
 	/**
 	 * Isolates this instance and mutes all other instances of Solo.
@@ -82,9 +103,7 @@ export class Solo extends ToneAudioNode<SoloOptions> {
 		} else {
 			this._removeSolo();
 		}
-		(Solo._allSolos.get(this.context) as Set<Solo>).forEach((instance) =>
-			instance._updateSolo()
-		);
+		this._allSolos.forEach((instance) => instance._updateSolo());
 	}
 
 	/**
@@ -98,42 +117,28 @@ export class Solo extends ToneAudioNode<SoloOptions> {
 	 * Add this to the soloed array
 	 */
 	private _addSolo(): void {
-		if (!Solo._soloed.has(this.context)) {
-			Solo._soloed.set(this.context, new Set());
-		}
-		(Solo._soloed.get(this.context) as Set<Solo>).add(this);
+		this._soloed.add(this);
 	}
 
 	/**
 	 * Remove this from the soloed array
 	 */
 	private _removeSolo(): void {
-		if (Solo._soloed.has(this.context)) {
-			(Solo._soloed.get(this.context) as Set<Solo>).delete(this);
-		}
+		this._soloed.delete(this);
 	}
 
 	/**
 	 * Is this on the soloed array
 	 */
 	private _isSoloed(): boolean {
-		return (
-			Solo._soloed.has(this.context) &&
-			(Solo._soloed.get(this.context) as Set<Solo>).has(this)
-		);
+		return this._soloed.has(this);
 	}
 
 	/**
 	 * Returns true if no one is soloed
 	 */
 	private _noSolos(): boolean {
-		// either does not have any soloed added
-		return (
-			!Solo._soloed.has(this.context) ||
-			// or has a solo set but doesn't include any items
-			(Solo._soloed.has(this.context) &&
-				(Solo._soloed.get(this.context) as Set<Solo>).size === 0)
-		);
+		return this._soloed.size === 0;
 	}
 
 	/**
@@ -152,8 +157,10 @@ export class Solo extends ToneAudioNode<SoloOptions> {
 
 	dispose(): this {
 		super.dispose();
-		(Solo._allSolos.get(this.context) as Set<Solo>).delete(this);
+		this._allSolos.delete(this);
 		this._removeSolo();
+		// unmute the remaining instances if this was the last soloed one
+		this._allSolos.forEach((instance) => instance._updateSolo());
 		return this;
 	}
 }

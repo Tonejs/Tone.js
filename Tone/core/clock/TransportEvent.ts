@@ -1,5 +1,6 @@
 import { Seconds, Ticks } from "../type/Units.js";
 import { noOp } from "../util/Interface.js";
+import { floor } from "../util/Math.js";
 import type { TransportInstance as Transport } from "./Transport.js";
 
 export interface TransportEventOptions {
@@ -40,7 +41,7 @@ export class TransportEvent {
 	private _once: boolean;
 
 	/**
-	 * The remaining value between the passed in time, and Math.floor(time).
+	 * The remaining value between the passed in time, and floor(time).
 	 * This value is later added back when scheduling to get sub-tick precision.
 	 */
 	protected _remainderTime = 0;
@@ -57,8 +58,8 @@ export class TransportEvent {
 		this.transport = transport;
 		this.callback = options.callback;
 		this._once = options.once;
-		this.time = Math.floor(options.time);
-		this._remainderTime = options.time - this.time;
+		this.time = floor(options.time);
+		this._remainderTime = Math.max(0, options.time - this.time);
 	}
 
 	static getDefaults(): TransportEventOptions {
