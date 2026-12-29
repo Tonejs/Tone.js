@@ -5,7 +5,7 @@ import {
 import { Seconds, Ticks, Time } from "../type/Units.js";
 import { optionsFromArguments } from "../util/Defaults.js";
 import { readOnly } from "../util/Interface.js";
-import { EQ } from "../util/Math.js";
+import { EQ, floor } from "../util/Math.js";
 import {
 	PlaybackState,
 	StateTimeline,
@@ -383,6 +383,17 @@ export class TickSource<
 	}
 
 	/**
+	 * Compute the frequency-tick origin aligned to whole ticks from an offset event.
+	 */
+	private _getTickOrigin(offset: TickSourceOffsetEvent): Ticks {
+		const origin = this.frequency.getTicksAtTime(offset.time);
+		if (!EQ(offset.ticks, Math.round(offset.ticks))) {
+			return origin + (Math.ceil(offset.ticks) - offset.ticks);
+		}
+		return origin;
+	}
+
+	/**
 	 * Invoke the callback event at all scheduled ticks between the
 	 * start time and the end time
 	 * @param  startTime  The beginning of the search range
@@ -413,32 +424,29 @@ export class TickSource<
 		let error: Error | null = null;
 
 		if (lastStateEvent?.state === "started") {
+			const segmentStart = Math.max(lastStateEvent.time, startTime);
+			let activeOffset = this._tickOffset.get(segmentStart);
 			let origin = this.frequency.getTicksAtTime(lastStateEvent.time);
-			const offset = this._tickOffset.get(lastStateEvent.time);
-			// Visit an explicit fractional offset once, then continue on whole ticks.
-			if (
-				offset?.time === lastStateEvent.time &&
-				!EQ(offset.ticks, Math.round(offset.ticks))
-			) {
+			if (activeOffset && activeOffset.time >= lastStateEvent.time) {
+				origin = this._getTickOrigin(activeOffset);
 				if (
-					startTime <= lastStateEvent.time &&
-					lastStateEvent.time < endTime
+					!EQ(activeOffset.ticks, Math.round(activeOffset.ticks)) &&
+					startTime <= activeOffset.time &&
+					activeOffset.time < endTime
 				) {
-					callback(lastStateEvent.time, offset.ticks);
+					callback(activeOffset.time, activeOffset.ticks);
 					if (this.disposed) {
 						return this;
 					}
 				}
-				origin += Math.ceil(offset.ticks) - offset.ticks;
 			}
-			const endTicks = this.frequency.getTicksAtTime(endTime) - origin;
-			const tick = Math.ceil(
-				this.frequency.getTicksAtTime(
-					Math.max(lastStateEvent.time, startTime)
-				) - origin
+			const endTicks = this.frequency.getTicksAtTime(endTime);
+			let step = Math.max(
+				0,
+				Math.ceil(this.frequency.getTicksAtTime(segmentStart) - origin)
 			);
-			for (let t = Math.max(0, tick); t < endTicks; t++) {
-				const time = this.frequency.getTimeOfTick(origin + t);
+			while (step < endTicks - origin) {
+				const time = this.frequency.getTimeOfTick(origin + step);
 				try {
 					callback(time, Math.round(this.getTicksAtTime(time)));
 				} catch (e) {
@@ -447,6 +455,25 @@ export class TickSource<
 				}
 				if (this.disposed) {
 					break;
+				}
+				// If the callback jumped ticks (e.g. a fractional loopStart),
+				// realign `origin` to the first whole tick strictly after `time`.
+				const currentOffset = this._tickOffset.get(time);
+				if (
+					currentOffset &&
+					currentOffset !== activeOffset &&
+					currentOffset.time >= lastStateEvent.time &&
+					this._state.getValueAtTime(time) === "started"
+				) {
+					activeOffset = currentOffset;
+					const ticksToNextWhole =
+						floor(currentOffset.ticks) + 1 - currentOffset.ticks;
+					origin =
+						this.frequency.getTicksAtTime(currentOffset.time) +
+						ticksToNextWhole;
+					step = 0;
+				} else {
+					step += 1;
 				}
 			}
 		}

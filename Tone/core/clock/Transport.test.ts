@@ -648,6 +648,29 @@ describe("Transport", () => {
 			expect(fractionalTimes[0]).to.be.closeTo(0.01, 1e-6);
 		});
 
+		it("stays aligned to whole ticks after looping back to a fractional loopStart", async () => {
+			const events: Array<{ tick: number; time: number }> = [];
+			await Offline(({ transport }) => {
+				transport.loop = true;
+				transport.loopStart = 10.75 / 384;
+				transport.loopEnd = 20 / 384;
+				for (const tick of [10.25, 10.875, 11]) {
+					transport.schedule(
+						(time) => events.push({ tick, time }),
+						tick / 384
+					);
+				}
+				transport.start(0);
+			}, 25 / 384);
+			// First pass fires all 3 (10.25, 10.875, 11); after looping at tick 20
+			// back to 10.75, 10.25 is skipped while 10.875 and 11 fire at 20.125 and 20.25.
+			expect(events.map((e) => e.tick)).to.deep.equal([
+				10.25, 10.875, 11, 10.875, 11,
+			]);
+			expect(events[3].time).to.be.closeTo(20.125 / 384, 1e-8);
+			expect(events[4].time).to.be.closeTo(20.25 / 384, 1e-8);
+		});
+
 		it("can schedule an event on the timeline", () => {
 			return Offline((context) => {
 				const transport = new TransportInstance({ context });
