@@ -27,9 +27,6 @@ export class TransportTimeClass<
 	 * Return the time in ticks.
 	 */
 	toTicks(): Ticks {
-		if (this._val instanceof TransportTimeClass) {
-			return this._val.toTicks();
-		}
 		const transport = this.context.transport;
 		if (!isDefined(this._val)) {
 			// read the transport's actual current tick instead of re-deriving it
