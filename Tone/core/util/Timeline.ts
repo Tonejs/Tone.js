@@ -426,7 +426,7 @@ export class Timeline<GenericEvent extends TimelineEvent> extends Tone {
 		// iterate over the items in reverse so that removing an item doesn't break things
 		let lowerBound = this._search(time);
 		// work backwards until the event time is less than time
-		while (lowerBound >= 0 && this._timeline[lowerBound].time >= time) {
+		while (lowerBound >= 0 && GTE(this._timeline[lowerBound].time, time)) {
 			lowerBound--;
 		}
 		this._iterate(callback, lowerBound + 1);

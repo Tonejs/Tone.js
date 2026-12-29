@@ -26,10 +26,29 @@ export function LT(a: number, b: number): boolean {
 }
 
 /**
- * Test if A is less than B
+ * Test if A is less than or equal to B
+ */
+export function LTE(a: number, b: number): boolean {
+	return LT(a, b) || EQ(a, b);
+}
+
+/**
+ * Test if A is equal to B
  */
 export function EQ(a: number, b: number): boolean {
 	return Math.abs(a - b) < EPSILON;
+}
+
+/**
+ * Positive modulo in [0, modulus) that snaps values within EPSILON
+ * of 0 or `modulus` to 0.
+ */
+export function mod(value: number, modulus: number): number {
+	const remainder = ((value % modulus) + modulus) % modulus;
+	if (EQ(remainder, 0) || EQ(remainder, modulus)) {
+		return 0;
+	}
+	return remainder;
 }
 
 /**
@@ -41,8 +60,7 @@ export function clamp(value: number, min: number, max: number): number {
 
 /**
  * Like Math.floor, but a value within EPSILON below an integer floors to
- * that integer. Converting seconds to ticks can land a hair under a whole
- * tick (e.g. 447.99999999999994), which Math.floor would put a tick early.
+ * that integer.
  */
 export function floor(value: number): number {
 	return Math.floor(value + EPSILON);
