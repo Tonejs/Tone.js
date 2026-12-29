@@ -9,7 +9,7 @@ import {
 	TransportTime,
 } from "../core/type/Units.js";
 import { optionsFromArguments } from "../core/util/Defaults.js";
-import { GTE, LT } from "../core/util/Math.js";
+import { EQ, GTE, LT } from "../core/util/Math.js";
 import { StateTimeline } from "../core/util/StateTimeline.js";
 import {
 	isArray,
@@ -312,7 +312,7 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 		}
 		time = this.toTicks(time);
 		this._events.forEach((event) => {
-			if (event.startOffset === time) {
+			if (EQ(event.startOffset, time)) {
 				if (
 					isUndef(value) ||
 					(isDefined(value) && event.value === value)
@@ -389,8 +389,8 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	private _testLoopBoundaries(event: ToneEvent): void {
 		if (
 			this._loop &&
-			(event.startOffset < this._loopStart ||
-				event.startOffset >= this._loopEnd)
+			(LT(event.startOffset, this._loopStart) ||
+				GTE(event.startOffset, this._loopEnd))
 		) {
 			event.cancel(0);
 		} else if (event.state === "stopped") {
