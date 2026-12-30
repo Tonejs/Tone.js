@@ -359,7 +359,10 @@ export class Player extends Source<PlayerOptions> {
 	 */
 	protected _stop(time?: Time): void {
 		const computedTime = this.toSeconds(time);
-		this._activeSources.forEach((source) => source.stop(computedTime));
+		// the sources of earlier starts may already have been stopped
+		this._activeSources.forEach((source) =>
+			source.stopIfSooner(computedTime)
+		);
 		this._progressTracker.setValueAtTime(0, computedTime);
 	}
 
@@ -376,7 +379,7 @@ export class Player extends Source<PlayerOptions> {
 	}
 
 	protected _restart(time?: Seconds, offset?: Time, duration?: Time): void {
-		[...this._activeSources].pop()?.stop(time); // explicitly stop only the most recently created source, to avoid edge case when > 1 source exists and _stop() erroneously sets all stop times past original end offset
+		[...this._activeSources].pop()?.stopIfSooner(time); // explicitly stop only the most recently created source
 		this._start(time, offset, duration);
 	}
 

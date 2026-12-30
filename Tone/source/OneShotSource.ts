@@ -193,6 +193,18 @@ export abstract class OneShotSource<
 	}
 
 	/**
+	 * Stop the source at the given time, unless it already stops before that.
+	 * @internal
+	 */
+	stopIfSooner(time?: Time): this {
+		const stopTime = this.toSeconds(time) + this.toSeconds(this._fadeOut);
+		if (this._stopTime === -1 || stopTime < this._stopTime) {
+			this.stop(time);
+		}
+		return this;
+	}
+
+	/**
 	 * Invoke the onended callback
 	 */
 	protected _onended(): void {
