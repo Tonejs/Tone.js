@@ -89,6 +89,28 @@ describe("TickSource", () => {
 			source.dispose();
 		});
 
+		it("uses an offset which is set a rounding error before a restart", () => {
+			// one floating point step before 0.74
+			const justBefore = 0.7399999999999999;
+			const restarted = new TickSource(2);
+			restarted.start(0).stop(0.74).start(0.74);
+			restarted.setTicksAtTime(10, justBefore);
+			expect(restarted.getTicksAtTime(0.74)).to.be.closeTo(10, 0.01);
+			expect(restarted.getTicksAtTime(1.74)).to.be.closeTo(12, 0.01);
+			expect(restarted.getSecondsAtTime(1.74)).to.be.closeTo(6, 0.01);
+			restarted.dispose();
+
+			const resumed = new TickSource(2);
+			resumed.start(0).pause(0.74).start(0.74);
+			// memoize the ticks of the pause
+			resumed.getTicksAtTime(1);
+			resumed.getSecondsAtTime(1);
+			resumed.setTicksAtTime(10, justBefore);
+			expect(resumed.getTicksAtTime(1.74)).to.be.closeTo(12, 0.01);
+			expect(resumed.getSecondsAtTime(1.74)).to.be.closeTo(6, 0.01);
+			resumed.dispose();
+		});
+
 		it("ticks restart at 0 when started after stop", () => {
 			const source = new TickSource(3);
 			source.start(0).stop(1).start(2);
@@ -693,6 +715,50 @@ describe("TickSource", () => {
 				64,
 				"tick 64 at the window boundary was skipped"
 			);
+			source.dispose();
+		});
+
+		it("iterates from an offset which is set a rounding error before a restart", () => {
+			const source = new TickSource(2);
+			source.start(0).stop(0.74).start(0.74);
+			source.setTicksAtTime(10.5, 0.7399999999999999);
+			const fired: number[] = [];
+			source.forEachTickBetween(0.7, 1.8, (_, tick) => fired.push(tick));
+			expect(fired).to.deep.equal([10.5, 11, 12]);
+
+			// also when the range begins at the restart
+			fired.length = 0;
+			source.forEachTickBetween(0.74, 1.8, (_, tick) => fired.push(tick));
+			expect(fired).to.deep.equal([10.5, 11, 12]);
+			source.dispose();
+		});
+
+		it("does not skip the first tick when started just after an offset", () => {
+			for (const gap of [1e-9, 1e-8, 1e-7, 9e-7, 2e-6]) {
+				const source = new TickSource(384);
+				source.start(0).stop(0.5);
+				source.setTicksAtTime(10, 0.5);
+				source.start(0.5 + gap);
+				const fired: number[] = [];
+				source.forEachTickBetween(0.5, 0.507, (_, tick) =>
+					fired.push(tick)
+				);
+				expect(fired).to.deep.equal([10, 11, 12], `gap of ${gap}`);
+				source.dispose();
+			}
+		});
+
+		it("realigns to an offset which the callback sets a rounding error before a restart", () => {
+			const source = new TickSource(2);
+			source.start(0).stop(0.74).start(0.74);
+			const fired: number[] = [];
+			source.forEachTickBetween(0.74, 1.8, (_, tick) => {
+				fired.push(tick);
+				if (fired.length === 1) {
+					source.setTicksAtTime(10.5, 0.7399999999999999);
+				}
+			});
+			expect(fired).to.deep.equal([0, 11, 12]);
 			source.dispose();
 		});
 

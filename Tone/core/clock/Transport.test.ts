@@ -859,6 +859,30 @@ describe("Transport", () => {
 			});
 		});
 
+		it("invokes an event at 0 when started just after 0", async () => {
+			const fired: number[] = [];
+			await Offline(({ transport }) => {
+				transport.schedule((time) => fired.push(time), 0);
+				transport.start(1e-7);
+			}, 0.1);
+			expect(fired).to.have.lengthOf(1);
+		});
+
+		it("can set the position right after a stop and start", async () => {
+			const wrong: number[] = [];
+			await Offline(({ transport }) => {
+				transport.start(0);
+				return (time) => {
+					transport.stop().start();
+					transport.seconds = 2;
+					if (Math.abs(transport.seconds - 2) > 0.01) {
+						wrong.push(time);
+					}
+				};
+			}, 1);
+			expect(wrong).to.deep.equal([]);
+		});
+
 		it("preserves fractional tick precision in loopStart and loopEnd getters", () => {
 			return Offline(({ transport }) => {
 				transport.bpm.value = 123;

@@ -5,7 +5,7 @@ import {
 import { Seconds, Ticks, Time } from "../type/Units.js";
 import { optionsFromArguments } from "../util/Defaults.js";
 import { readOnly } from "../util/Interface.js";
-import { ceil, EQ, floor, LT } from "../util/Math.js";
+import { ceil, EQ, floor, GTE, LT } from "../util/Math.js";
 import {
 	PlaybackState,
 	StateTimeline,
@@ -219,9 +219,12 @@ export class TickSource<
 				let periodStartTime = lastState.time;
 				// if there is an offset event in this period use that
 				const offsetEvent = this._tickOffset.get(e.time);
-				if (offsetEvent && offsetEvent.time >= lastState.time) {
+				if (offsetEvent && GTE(offsetEvent.time, lastState.time)) {
 					elapsedTicks = offsetEvent.ticks;
-					periodStartTime = offsetEvent.time;
+					periodStartTime = Math.max(
+						offsetEvent.time,
+						lastState.time
+					);
 				}
 				if (lastState.state === "started" && e.state !== "started") {
 					elapsedTicks +=
@@ -307,9 +310,12 @@ export class TickSource<
 				let periodStartTime = lastState.time;
 				// if there is an offset event in this period use that
 				const offsetEvent = this._tickOffset.get(e.time);
-				if (offsetEvent && offsetEvent.time >= lastState.time) {
+				if (offsetEvent && GTE(offsetEvent.time, lastState.time)) {
 					elapsedSeconds = offsetEvent.seconds;
-					periodStartTime = offsetEvent.time;
+					periodStartTime = Math.max(
+						offsetEvent.time,
+						lastState.time
+					);
 				}
 				if (lastState.state === "started" && e.state !== "started") {
 					elapsedSeconds += e.time - periodStartTime;
@@ -429,21 +435,22 @@ export class TickSource<
 			const segmentStart = Math.max(lastStateEvent.time, startTime);
 			let activeOffset = this._tickOffset.get(segmentStart);
 			let origin: Ticks;
-			if (activeOffset && activeOffset.time >= lastStateEvent.time) {
-				origin = this._getTickOrigin(
+			if (activeOffset && GTE(activeOffset.time, lastStateEvent.time)) {
+				// the offset can be a rounding error before the state event
+				const offsetTime = Math.max(
 					activeOffset.time,
-					activeOffset.ticks
+					lastStateEvent.time
 				);
+				origin = this._getTickOrigin(offsetTime, activeOffset.ticks);
 				if (
 					!EQ(activeOffset.ticks, Math.round(activeOffset.ticks)) &&
-					startTime <= activeOffset.time &&
-					activeOffset.time < endTime
+					startTime <= offsetTime &&
+					offsetTime < endTime
 				) {
-					callback(activeOffset.time, activeOffset.ticks);
+					callback(offsetTime, activeOffset.ticks);
 					if (
 						this.disposed ||
-						this._state.getValueAtTime(activeOffset.time) !==
-							"started"
+						this._state.getValueAtTime(offsetTime) !== "started"
 					) {
 						return this;
 					}
@@ -483,7 +490,7 @@ export class TickSource<
 				if (
 					currentOffset &&
 					currentOffset !== activeOffset &&
-					currentOffset.time >= lastStateEvent.time
+					GTE(currentOffset.time, lastStateEvent.time)
 				) {
 					activeOffset = currentOffset;
 					const ticksToNextWhole =
