@@ -1,3 +1,4 @@
+import { BaseContext } from "../../core/context/BaseContext.js";
 import { Gain } from "../../core/context/Gain.js";
 import { Param } from "../../core/context/Param.js";
 import {
@@ -126,9 +127,11 @@ export class Channel extends ToneAudioNode<ChannelOptions> {
 	}
 
 	/**
-	 * Store the send/receive channels by name.
+	 * Store the send/receive channels by name for each context,
+	 * since nodes can only be connected within the same context.
 	 */
-	private static buses: Map<string, Gain> = new Map();
+	private static buses: WeakMap<BaseContext, Map<string, Gain>> =
+		new WeakMap();
 
 	/**
 	 * Get the gain node belonging to the bus name. Create it if
@@ -136,10 +139,14 @@ export class Channel extends ToneAudioNode<ChannelOptions> {
 	 * @param name The bus name
 	 */
 	private _getBus(name: string): Gain {
-		if (!Channel.buses.has(name)) {
-			Channel.buses.set(name, new Gain({ context: this.context }));
+		if (!Channel.buses.has(this.context)) {
+			Channel.buses.set(this.context, new Map());
 		}
-		return Channel.buses.get(name) as Gain;
+		const buses = Channel.buses.get(this.context) as Map<string, Gain>;
+		if (!buses.has(name)) {
+			buses.set(name, new Gain({ context: this.context }));
+		}
+		return buses.get(name) as Gain;
 	}
 
 	/**
