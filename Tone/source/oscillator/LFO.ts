@@ -74,15 +74,15 @@ export class LFO extends ToneAudioNode<LFOOptions> {
 	private _stoppedSignal: Signal<"audioRange">;
 
 	/**
+	 * Lets the stopped signal through only while the LFO is stopped
+	 */
+	private _stoppedGate: Gain;
+
+	/**
 	 * Just outputs zeros. This is used so that scaled signal is not
 	 * optimized to silence.
 	 */
 	private _zeros: Zero;
-
-	/**
-	 * The value that the LFO outputs when its stopped
-	 */
-	private _stoppedValue = 0;
 
 	/**
 	 * Convert the oscillators audio range to an output between 0-1 so it can be scaled
@@ -152,6 +152,7 @@ export class LFO extends ToneAudioNode<LFOOptions> {
 			units: "audioRange",
 			value: 0,
 		});
+		this._stoppedGate = new Gain({ context: this.context, gain: 1 });
 		this._zeros = new Zero({ context: this.context });
 		this._a2g = new AudioToGain({ context: this.context });
 		this._scaler = this.output = new Scale({
@@ -167,7 +168,7 @@ export class LFO extends ToneAudioNode<LFOOptions> {
 		// connect it up
 		this._oscillator.chain(this._amplitudeGain, this._a2g, this._scaler);
 		this._zeros.connect(this._a2g);
-		this._stoppedSignal.connect(this._a2g);
+		this._stoppedSignal.chain(this._stoppedGate, this._a2g);
 		readOnly(this, ["amplitude", "frequency"]);
 		this.phase = options.phase;
 	}
@@ -189,7 +190,7 @@ export class LFO extends ToneAudioNode<LFOOptions> {
 	 */
 	start(time?: Time): this {
 		time = this.toSeconds(time);
-		this._stoppedSignal.setValueAtTime(0, time);
+		this._stoppedGate.gain.setValueAtTime(0, time);
 		this._oscillator.start(time);
 		return this;
 	}
@@ -200,7 +201,7 @@ export class LFO extends ToneAudioNode<LFOOptions> {
 	 */
 	stop(time?: Time): this {
 		time = this.toSeconds(time);
-		this._stoppedSignal.setValueAtTime(this._stoppedValue, time);
+		this._stoppedGate.gain.setValueAtTime(1, time);
 		this._oscillator.stop(time);
 		return this;
 	}
@@ -232,8 +233,7 @@ export class LFO extends ToneAudioNode<LFOOptions> {
 	 * After the oscillator waveform is updated, reset the `_stoppedSignal` value to match the updated waveform
 	 */
 	private _setStoppedValue() {
-		this._stoppedValue = this._oscillator.getInitialValue();
-		this._stoppedSignal.value = this._stoppedValue;
+		this._stoppedSignal.value = this._oscillator.getInitialValue();
 	}
 
 	/**
@@ -353,6 +353,7 @@ export class LFO extends ToneAudioNode<LFOOptions> {
 		super.dispose();
 		this._oscillator.dispose();
 		this._stoppedSignal.dispose();
+		this._stoppedGate.dispose();
 		this._zeros.dispose();
 		this._scaler.dispose();
 		this._a2g.dispose();
