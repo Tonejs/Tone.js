@@ -383,18 +383,28 @@ export class Envelope extends ToneAudioNode<EnvelopeOptions> {
 			this._sig.targetRampTo(velocity, attack, time);
 		} else {
 			this._sig.cancelAndHoldAtTime(time);
-			let curve = this._attackCurve;
-			// find the starting position in the curve
-			for (let i = 1; i < curve.length; i++) {
-				// the starting index is between the two values
-				if (curve[i - 1] <= currentValue && currentValue <= curve[i]) {
-					curve = this._attackCurve.slice(i);
-					// the first index is the current value
-					curve[0] = currentValue;
-					break;
+			// scale the curve, so that it can be compared to the current value
+			let curve = this._attackCurve.map((value) => value * velocity);
+			if (currentValue > Math.max(...curve)) {
+				// above the whole curve, go straight to the last value
+				curve = [currentValue, curve[curve.length - 1]];
+			} else {
+				// find the starting position in the curve
+				for (let i = 1; i < curve.length; i++) {
+					// the starting index is between the two values
+					if (
+						curve[i - 1] <= currentValue &&
+						currentValue <= curve[i]
+					) {
+						// keep at least two values, to reach the end of the curve
+						curve = curve.slice(Math.min(i, curve.length - 2));
+						// the first value is the current value
+						curve[0] = currentValue;
+						break;
+					}
 				}
 			}
-			this._sig.setValueCurveAtTime(curve, time, attack, velocity);
+			this._sig.setValueCurveAtTime(curve, time, attack);
 		}
 		// decay
 		if (decay && this.sustain < 1) {
