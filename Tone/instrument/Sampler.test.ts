@@ -222,6 +222,37 @@ describe("Sampler", () => {
 			sampler.dispose();
 		});
 
+		it("does not invoke onload after dispose while loading", async () => {
+			let urlCalls = 0;
+			const loadingSampler = new Sampler({
+				onload(): void {
+					urlCalls++;
+				},
+				urls: {
+					A4: "./test/audio/sine.wav",
+				},
+			});
+			loadingSampler.dispose();
+			expect(loadingSampler.loaded).to.be.false;
+
+			let preloadedCalls = 0;
+			const preloadedSampler = new Sampler({
+				onload(): void {
+					preloadedCalls++;
+				},
+				urls: {
+					A4: A4_buffer,
+				},
+			});
+			preloadedSampler.dispose();
+			expect(preloadedSampler.loaded).to.be.false;
+
+			await ToneAudioBuffer.loaded();
+			await wait(0);
+			expect(urlCalls).to.equal(0);
+			expect(preloadedCalls).to.equal(0);
+		});
+
 		it("can dispose while playing sounds", () => {
 			return Offline(() => {
 				const sampler = new Sampler(

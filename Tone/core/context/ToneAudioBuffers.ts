@@ -94,7 +94,11 @@ export class ToneAudioBuffers extends Tone {
 		});
 		// An empty buffer map has no entries to invoke the callback.
 		if (Object.keys(options.urls).length === 0) {
-			Promise.resolve().then(options.onload);
+			Promise.resolve().then(() => {
+				if (!this.disposed) {
+					options.onload();
+				}
+			});
 		}
 	}
 
@@ -130,7 +134,7 @@ export class ToneAudioBuffers extends Tone {
 	 */
 	private _bufferLoaded(callback: () => void): void {
 		this._loadingCount--;
-		if (this._loadingCount === 0 && callback) {
+		if (this._loadingCount === 0 && !this.disposed && callback) {
 			callback();
 		}
 	}
@@ -139,6 +143,9 @@ export class ToneAudioBuffers extends Tone {
 	 * If the buffers are loaded or not
 	 */
 	get loaded(): boolean {
+		if (this.disposed) {
+			return false;
+		}
 		return Array.from(this._buffers).every(([_, buffer]) => buffer.loaded);
 	}
 
@@ -170,7 +177,11 @@ export class ToneAudioBuffers extends Tone {
 		this._buffers.set(name.toString(), buffer);
 		if (buffer.loaded) {
 			// Already decoded inputs have no pending download to notify the caller.
-			Promise.resolve().then(callback);
+			Promise.resolve().then(() => {
+				if (!this.disposed && !buffer.disposed) {
+					callback();
+				}
+			});
 		}
 		return this;
 	}
