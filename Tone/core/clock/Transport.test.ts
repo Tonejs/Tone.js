@@ -868,19 +868,17 @@ describe("Transport", () => {
 			expect(fired).to.have.lengthOf(1);
 		});
 
-		it("can set the position right after a stop and start", async () => {
-			const wrong: number[] = [];
-			await Offline(({ transport }) => {
+		it("can set the position right after a stop and start", () => {
+			return Offline(({ transport }) => {
 				transport.start(0);
-				return (time) => {
+				// Sweep across render frames so we hit timestamps where
+				// getTimeOfTick(getTicksAtTime(now)) rounds just below now.
+				return () => {
 					transport.stop().start();
 					transport.seconds = 2;
-					if (Math.abs(transport.seconds - 2) > 0.01) {
-						wrong.push(time);
-					}
+					expect(transport.seconds).to.be.closeTo(2, 0.01);
 				};
 			}, 1);
-			expect(wrong).to.deep.equal([]);
 		});
 
 		it("preserves fractional tick precision in loopStart and loopEnd getters", () => {

@@ -493,10 +493,14 @@ export class TickSource<
 					GTE(currentOffset.time, lastStateEvent.time)
 				) {
 					activeOffset = currentOffset;
+					const offsetTime = Math.max(
+						currentOffset.time,
+						lastStateEvent.time
+					);
 					const ticksToNextWhole =
 						floor(currentOffset.ticks) + 1 - currentOffset.ticks;
 					origin =
-						this.frequency.getTicksAtTime(currentOffset.time) +
+						this.frequency.getTicksAtTime(offsetTime) +
 						ticksToNextWhole;
 					step = 0;
 				} else {
