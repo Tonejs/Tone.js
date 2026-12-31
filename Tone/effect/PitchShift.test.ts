@@ -3,6 +3,8 @@ import { expect } from "chai";
 import { BasicTests } from "../../test/helper/Basic.js";
 import { CompareToFile } from "../../test/helper/CompareToFile.js";
 import { EffectTests } from "../../test/helper/EffectTests.js";
+import { Offline } from "../../test/helper/Offline.js";
+import { intervalToFrequencyRatio } from "../core/type/Conversions.js";
 import { Oscillator } from "../source/oscillator/Oscillator.js";
 import { PitchShift } from "./PitchShift.js";
 
@@ -22,6 +24,43 @@ describe("PitchShift", () => {
 			"pitchShift.wav",
 			0.3
 		);
+	});
+
+	context("Pitch", () => {
+		[-12, -1, 1].forEach((pitch) => {
+			it(`plays the input forwards when shifted by ${pitch}`, async () => {
+				const buffer = await Offline(() => {
+					const pitchShift = new PitchShift(pitch).toDestination();
+					new Oscillator(110, "sawtooth")
+						.connect(pitchShift)
+						.start(0);
+				}, 1);
+				// a sawtooth rises most of the time, reversed it mostly falls
+				const samples = buffer.toArray()[0].slice(0.2 * 44100);
+				const rising = samples.filter(
+					(sample, i) => i > 0 && sample > samples[i - 1]
+				);
+				expect(rising.length / samples.length).to.be.greaterThan(0.7);
+			});
+		});
+
+		[-5, 5].forEach((pitch) => {
+			it(`shifts the frequency by ${pitch} semitones`, async () => {
+				const buffer = await Offline(() => {
+					const pitchShift = new PitchShift(pitch).toDestination();
+					new Oscillator(220).connect(pitchShift).start(0);
+				}, 2.2);
+				const samples = buffer.toArray()[0].slice(0.2 * 44100);
+				const cycles = samples.filter(
+					(sample, i) => i > 0 && samples[i - 1] < 0 && sample >= 0
+				).length;
+				const frequency = cycles / (samples.length / 44100);
+				expect(frequency).to.be.closeTo(
+					220 * intervalToFrequencyRatio(pitch),
+					4
+				);
+			});
+		});
 	});
 
 	context("API", () => {
