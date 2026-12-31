@@ -4,6 +4,7 @@ import { BasicTests, warns } from "../../../test/helper/Basic.js";
 import { PassAudio } from "../../../test/helper/PassAudio.js";
 import { Oscillator } from "../../source/oscillator/Oscillator.js";
 import { Merge } from "../channel/Merge.js";
+import { Analyser } from "./Analyser.js";
 import { Meter } from "./Meter.js";
 
 describe("Meter", () => {
@@ -57,6 +58,26 @@ describe("Meter", () => {
 			});
 		});
 
+		it("measures sample peaks without changing the smoothed RMS", () => {
+			const meter = new Meter({ normalRange: true, smoothing: 0.5 });
+			const frame = new Float32Array([1, 1, 1, 1]);
+			const analyser = meter.input as Analyser<1>;
+			analyser.getValue = () => frame;
+			expect(meter.getValue()).to.equal(1);
+			frame.set([0, 0.25, 0, -1.5]);
+			expect(meter.getPeak()).to.equal(1.5);
+			frame.fill(0.125);
+			expect(meter.getPeak()).to.equal(0.125);
+			expect(meter.getValue()).to.equal(0.5);
+			meter.dispose();
+		});
+
+		it("returns negative infinity for a silent peak in decibels", () => {
+			const meter = new Meter();
+			expect(meter.getPeak()).to.equal(-Infinity);
+			meter.dispose();
+		});
+
 		it("can get the rms level of the incoming signal", (done) => {
 			const meter = new Meter();
 			const osc = new Oscillator().connect(meter).start();
@@ -97,7 +118,7 @@ describe("Meter", () => {
 			}, 400);
 		});
 
-		it("can get the rms levels for multiple channels", (done) => {
+		it("can get RMS and peak levels for multiple channels", (done) => {
 			const meter = new Meter({
 				channelCount: 2,
 				smoothing: 0.5,
@@ -112,6 +133,10 @@ describe("Meter", () => {
 				expect(values).to.have.lengthOf(2);
 				expect(values[0]).to.be.closeTo(-9, 1);
 				expect(values[1]).to.be.closeTo(-21, 1);
+				const peaks = meter.getPeak();
+				expect(peaks).to.have.lengthOf(2);
+				expect(peaks[0]).to.be.closeTo(-6, 1);
+				expect(peaks[1]).to.be.closeTo(-18, 1);
 				meter.dispose();
 				merge.dispose();
 				osc0.dispose();
