@@ -102,6 +102,18 @@ describe("Emitter", () => {
 		emitter.dispose();
 	});
 
+	it("invokes a later 'once' listener only once across nested emits", () => {
+		const emitter = new Emitter();
+		const values: string[] = [];
+		emitter.once("something", () => {
+			emitter.emit("something", "inner");
+		});
+		emitter.once("something", (value) => values.push(value));
+		emitter.emit("something", "outer");
+		expect(values).to.deep.equal(["inner"]);
+		emitter.dispose();
+	});
+
 	it("removes a 'once' callback even when it throws", () => {
 		const emitter = new Emitter();
 		let count = 0;
