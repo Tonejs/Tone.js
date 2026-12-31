@@ -859,6 +859,57 @@ describe("Transport", () => {
 			});
 		});
 
+		it("invokes an event at 0 when started just after 0", async () => {
+			const fired: number[] = [];
+			await Offline(({ transport }) => {
+				transport.schedule((time) => fired.push(time), 0);
+				transport.start(1e-7);
+			}, 0.1);
+			expect(fired).to.have.lengthOf(1);
+		});
+
+		it("can set the position right after a stop and start", () => {
+			return Offline(({ transport }) => {
+				transport.start(0);
+				// Sweep across render frames so we hit timestamps where
+				// getTimeOfTick(getTicksAtTime(now)) rounds just below now.
+				return () => {
+					transport.stop().start();
+					transport.seconds = 2;
+					expect(transport.seconds).to.be.closeTo(2, 0.01);
+				};
+			}, 1);
+		});
+
+		it("does not reset position to 0 when redefining loop points after stop (#1078)", () => {
+			return Offline(({ transport }) => {
+				transport.loop = true;
+				transport.setLoopPoints(8, 15);
+				transport.seconds = 8;
+				transport.start(0);
+				let restartTime = 0;
+				return [
+					atTime(
+						0.2,
+						holdClock(transport, (time) => {
+							restartTime = time;
+							transport.stop();
+							transport.setLoopPoints(4, 6);
+							transport.seconds = 4;
+							expect(transport.seconds).to.be.closeTo(4, 0.01);
+							transport.start();
+						})
+					),
+					atTime(0.35, (time) => {
+						expect(transport.seconds).to.be.closeTo(
+							4 + (time - restartTime),
+							0.02
+						);
+					}),
+				];
+			}, 0.4);
+		});
+
 		it("preserves fractional tick precision in loopStart and loopEnd getters", () => {
 			return Offline(({ transport }) => {
 				transport.bpm.value = 123;
