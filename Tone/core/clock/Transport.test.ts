@@ -881,6 +881,35 @@ describe("Transport", () => {
 			}, 1);
 		});
 
+		it("does not reset position to 0 when redefining loop points after stop (#1078)", () => {
+			return Offline(({ transport }) => {
+				transport.loop = true;
+				transport.setLoopPoints(8, 15);
+				transport.seconds = 8;
+				transport.start(0);
+				let restartTime = 0;
+				return [
+					atTime(
+						0.2,
+						holdClock(transport, (time) => {
+							restartTime = time;
+							transport.stop();
+							transport.setLoopPoints(4, 6);
+							transport.seconds = 4;
+							expect(transport.seconds).to.be.closeTo(4, 0.01);
+							transport.start();
+						})
+					),
+					atTime(0.35, (time) => {
+						expect(transport.seconds).to.be.closeTo(
+							4 + (time - restartTime),
+							0.02
+						);
+					}),
+				];
+			}, 0.4);
+		});
+
 		it("preserves fractional tick precision in loopStart and loopEnd getters", () => {
 			return Offline(({ transport }) => {
 				transport.bpm.value = 123;
