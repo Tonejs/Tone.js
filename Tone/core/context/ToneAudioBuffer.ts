@@ -70,7 +70,11 @@ export class ToneAudioBuffer extends Tone {
 
 		if (isString(options.url)) {
 			// initiate the download
-			this.load(options.url).catch(options.onerror);
+			this.load(options.url).catch((e) => {
+				if (!this.disposed) {
+					options.onerror(e);
+				}
+			});
 		} else if (options.url) {
 			this.set(options.url);
 		}
@@ -105,6 +109,9 @@ export class ToneAudioBuffer extends Tone {
 				const previousOnload = buffer.onload;
 				buffer.onload = () => {
 					previousOnload.call(buffer, buffer);
+					if (this.disposed) {
+						return;
+					}
 					this.set(buffer);
 					this.onload(this);
 				};
@@ -135,6 +142,9 @@ export class ToneAudioBuffer extends Tone {
 	async load(url: string): Promise<this> {
 		const doneLoading: Promise<void> = ToneAudioBuffer.load(url).then(
 			(audioBuffer) => {
+				if (this.disposed) {
+					return;
+				}
 				this.set(audioBuffer);
 				// invoke the onload method
 				this.onload(this);
@@ -157,6 +167,7 @@ export class ToneAudioBuffer extends Tone {
 	dispose(): this {
 		super.dispose();
 		this._buffer = undefined;
+		this.onload = noOp;
 		return this;
 	}
 

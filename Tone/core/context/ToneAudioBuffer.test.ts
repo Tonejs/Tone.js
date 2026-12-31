@@ -126,6 +126,43 @@ describe("ToneAudioBuffer", () => {
 			outer.dispose();
 		});
 
+		it("does not invoke onload or populate buffer after dispose", async () => {
+			let called = false;
+			const buffer = new ToneAudioBuffer({
+				onload(): void {
+					called = true;
+				},
+				url: testFile,
+			});
+			buffer.dispose();
+			await ToneAudioBuffer.loaded();
+			expect(called).to.equal(false);
+			expect(buffer.loaded).to.equal(false);
+		});
+
+		it("does not invoke onload on a disposed wrapper when inner buffer loads", async () => {
+			let innerCalled = false;
+			const inner = new ToneAudioBuffer({
+				onload(): void {
+					innerCalled = true;
+				},
+				url: testFile,
+			});
+			let outerCalled = false;
+			const outer = new ToneAudioBuffer({
+				onload(): void {
+					outerCalled = true;
+				},
+				url: inner,
+			});
+			outer.dispose();
+			await ToneAudioBuffer.loaded();
+			expect(innerCalled).to.equal(true);
+			expect(outerCalled).to.equal(false);
+			expect(outer.loaded).to.equal(false);
+			inner.dispose();
+		});
+
 		it("takes Tone.ToneAudioBuffer in the set method", (done) => {
 			const buffer = new ToneAudioBuffer({
 				url: testFile,

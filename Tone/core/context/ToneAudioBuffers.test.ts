@@ -143,6 +143,27 @@ describe("ToneAudioBuffers", () => {
 		buffers.dispose();
 	});
 
+	it("does not invoke onload or report loaded after dispose", async () => {
+		let urlCalls = 0;
+		const fromUrl = new ToneAudioBuffers({ sine: testFile }, () => {
+			urlCalls++;
+		});
+		fromUrl.dispose();
+		expect(fromUrl.loaded).to.be.false;
+
+		let emptyCalls = 0;
+		const empty = new ToneAudioBuffers({}, () => {
+			emptyCalls++;
+		});
+		empty.dispose();
+		expect(empty.loaded).to.be.false;
+
+		await ToneAudioBuffer.loaded();
+		await wait(0);
+		expect(urlCalls).to.equal(0);
+		expect(emptyCalls).to.equal(0);
+	});
+
 	it("keeps the base URL for files added after a data URL", async () => {
 		// Mono 44.1 kHz PCM WAV containing four silent frames.
 		const inline =
