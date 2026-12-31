@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.115](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.116](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,8 @@
 
 ### Bug Fixes
 
+- verifications for [#1158](https://github.com/Tonejs/Tone.js/pull/1158) and [#1256](https://github.com/Tonejs/Tone.js/pull/1256) ([#1614](https://github.com/Tonejs/Tone.js/pull/1614)) (`b56a6b0`)
+- **TickSource:** keep the position which is set right after a restart ([#1610](https://github.com/Tonejs/Tone.js/pull/1610)) (`21d146b`)
 - **Source:** cancel synced source state on Transport.cancel() ([#1568](https://github.com/Tonejs/Tone.js/pull/1568)) (`d3cb3e2`)
 - **TypeCheck:** isNote accepts the accidentals Frequency parses, rejects trailing junk ([#1606](https://github.com/Tonejs/Tone.js/pull/1606)) (`b7b2e6e`)
 - **clock:** fix Transport and TickSource pause, callback, cancel, and repeat edge cases ([#1609](https://github.com/Tonejs/Tone.js/pull/1609)) (`c63be63`)
