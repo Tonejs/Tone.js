@@ -4,6 +4,7 @@ import { BasicTests } from "../../test/helper/Basic.js";
 import { atTime, Offline } from "../../test/helper/Offline.js";
 import { Time } from "../core/type/Time.js";
 import { noOp } from "../core/util/Interface.js";
+import { Oscillator } from "../source/oscillator/Oscillator.js";
 import { Sequence } from "./Sequence.js";
 
 describe("Sequence", () => {
@@ -474,6 +475,30 @@ describe("Sequence", () => {
 				transport.start();
 			}, 0.7);
 			expect(invoked).to.be.true;
+		});
+
+		it("starts an oscillator in a Sequence without duplicate-time errors across pause/resume (#1256)", async () => {
+			const startedTimes: number[] = [];
+			await Offline(({ transport }) => {
+				transport.bpm.value = 110;
+				const osc = new Oscillator().toDestination();
+				new Sequence(
+					(time, freq) => {
+						osc.frequency.setValueAtTime(freq, time);
+						osc.start(time);
+						startedTimes.push(time);
+					},
+					[220, 330, 440, 550],
+					"16n"
+				).start(0);
+				// Mid-tick pause and resume should not double-trigger a step or
+				// throw "Start time must be strictly greater than previous start time".
+				transport.start(0).pause(0.25).start(0.35);
+			}, 0.8);
+			expect(startedTimes.length).to.be.greaterThan(4);
+			for (let i = 1; i < startedTimes.length; i++) {
+				expect(startedTimes[i]).to.be.greaterThan(startedTimes[i - 1]);
+			}
 		});
 	});
 
