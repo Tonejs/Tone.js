@@ -125,6 +125,7 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 			} else {
 				computedOffset = 0;
 			}
+			this._followTransportCancel();
 			this._state.add({
 				id: -1,
 				offset: computedOffset,

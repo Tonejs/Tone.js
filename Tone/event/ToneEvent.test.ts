@@ -204,6 +204,44 @@ describe("ToneEvent", () => {
 			}, 1);
 		});
 
+		it("can be started again after transport.cancel", async () => {
+			const invokedAt: number[] = [];
+			await Offline(({ transport }) => {
+				const event = new ToneEvent((time) =>
+					invokedAt.push(time)
+				).start(0);
+				transport.start(0);
+				return atTime(0.1, () => {
+					transport.stop();
+					transport.cancel();
+					event.start(0);
+					transport.start(0.2);
+				});
+			}, 0.3);
+			expect(invokedAt.length).to.equal(2);
+			expect(invokedAt[0]).to.be.closeTo(0, 0.01);
+			expect(invokedAt[1]).to.be.closeTo(0.2, 0.01);
+		});
+
+		it("keeps its scheduled stop when the transport is cancelled after it started", async () => {
+			const invokedAt: number[] = [];
+			await Offline(({ transport }) => {
+				const note = new ToneEvent({
+					callback: (time) => invokedAt.push(time),
+					loop: true,
+					loopEnd: 0.1,
+				})
+					.start(0)
+					.stop(0.25);
+				transport.cancel(0.15);
+				note.start(0.4);
+				transport.start(0);
+			}, 0.45);
+			expect(invokedAt.length).to.equal(4);
+			expect(invokedAt[2]).to.be.closeTo(0.2, 0.01);
+			expect(invokedAt[3]).to.be.closeTo(0.4, 0.01);
+		});
+
 		it("can be cancelled", async () => {
 			await Offline(({ transport }) => {
 				const note = new ToneEvent().start(0);

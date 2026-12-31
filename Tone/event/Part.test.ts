@@ -180,6 +180,26 @@ describe("Part", () => {
 			expect(invokedAt[2]).to.be.closeTo(0.5, 0.01);
 		});
 
+		it("can be started again after transport.cancel", async () => {
+			const invokedAt: number[] = [];
+			await Offline(({ transport }) => {
+				const event = new Part(
+					(time) => invokedAt.push(time),
+					[0]
+				).start(0);
+				transport.start(0);
+				return atTime(0.1, () => {
+					transport.stop();
+					transport.cancel();
+					event.start(0);
+					transport.start(0.2);
+				});
+			}, 0.3);
+			expect(invokedAt.length).to.equal(2);
+			expect(invokedAt[0]).to.be.closeTo(0, 0.01);
+			expect(invokedAt[1]).to.be.closeTo(0.2, 0.01);
+		});
+
 		it("cancels a part started with an offset", async () => {
 			await Offline(({ transport }) => {
 				const part = new Part(() => {
