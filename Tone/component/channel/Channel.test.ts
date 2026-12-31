@@ -70,6 +70,19 @@ describe("Channel", () => {
 					recvChannel.receive("test");
 				});
 			});
+
+			it("can use the same name in more than one context", async () => {
+				const renderBus = () =>
+					Offline(() => {
+						const recvChannel = new Channel().toDestination();
+						recvChannel.receive("reused");
+						const sendChannel = new Channel();
+						sendChannel.send("reused");
+						new Signal(1).connect(sendChannel);
+					});
+				expect((await renderBus()).isSilent()).to.be.false;
+				expect((await renderBus()).isSilent()).to.be.false;
+			});
 		});
 	});
 });
