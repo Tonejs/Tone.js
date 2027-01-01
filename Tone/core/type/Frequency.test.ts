@@ -202,8 +202,8 @@ describe("FrequencyClass", () => {
 			expect(Midi("C##4").toMidi()).to.equal(Midi("D4").toMidi());
 			expect(isNote("C4xyz")).to.be.false;
 			expect(isNote("C4.5")).to.be.false;
-	});
-		
+		});
+
 		it("can convert notes into frequencies", () => {
 			expect(Frequency("C4").valueOf()).to.be.closeTo(
 				Note.freq("C4") as number,
@@ -372,6 +372,24 @@ describe("FrequencyClass", () => {
 				expect(Frequency(1).toTicks()).to.equal(transport.PPQ * 2);
 				expect(Ticks(Frequency("8n")).valueOf()).to.equal(
 					transport.PPQ / 2
+				);
+			});
+		});
+
+		it("converts the period into BarsBeatsSixteenths", () => {
+			return Offline(() => {
+				expect(Frequency("4n").toBarsBeatsSixteenths()).to.equal(
+					"0:1:0"
+				);
+				expect(Frequency("2n").toBarsBeatsSixteenths()).to.equal(
+					"0:2:0"
+				);
+				expect(Frequency("16n").toBarsBeatsSixteenths()).to.equal(
+					"0:0:1"
+				);
+				// 0.5hz is two seconds, which is one measure at 120bpm
+				expect(Frequency(0.5).toBarsBeatsSixteenths()).to.equal(
+					"1:0:0"
 				);
 			});
 		});

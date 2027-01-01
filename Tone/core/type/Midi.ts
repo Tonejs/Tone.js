@@ -62,6 +62,15 @@ export class MidiClass extends FrequencyClass<MidiNote> {
 	}
 
 	/**
+	 * Return the duration of one cycle of the note in seconds.
+	 * @example
+	 * Tone.Midi(69).toSeconds(); // 1 / 440
+	 */
+	toSeconds(): Seconds {
+		return 1 / this.toFrequency();
+	}
+
+	/**
 	 * Transposes the frequency by the given number of semitones.
 	 * @return A new transposed MidiClass
 	 * @example
