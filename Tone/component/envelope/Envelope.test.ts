@@ -431,6 +431,37 @@ describe("Envelope", () => {
 			});
 		});
 
+		it("goes to the sustain level right after the attack if decay is 0", async () => {
+			const buffer = await Offline(() => {
+				const env = new Envelope({
+					attack: 0.1,
+					decay: 0,
+					sustain: 0.3,
+					release: 0.1,
+				}).toDestination();
+				env.triggerAttackRelease(0.3, 0, 0.5);
+			}, 0.5);
+			expect(buffer.getValueAtTime(0.05)).to.be.closeTo(0.25, 0.01);
+			expect(buffer.getValueAtTime(0.099)).to.be.closeTo(0.5, 0.01);
+			expect(buffer.getValueAtTime(0.11)).to.be.closeTo(0.15, 0.001);
+			expect(buffer.getValueAtTime(0.29)).to.be.closeTo(0.15, 0.001);
+			expect(buffer.getValueAtTime(0.45)).to.be.closeTo(0, 0.001);
+		});
+
+		it("starts at the sustain level if attack and decay are 0", async () => {
+			const buffer = await Offline(() => {
+				const env = new Envelope({
+					attack: 0,
+					decay: 0,
+					sustain: 0.3,
+				}).toDestination();
+				env.triggerAttack(0.1);
+			}, 0.3);
+			expect(buffer.getValueAtTime(0.09)).to.equal(0);
+			expect(buffer.getValueAtTime(0.11)).to.be.closeTo(0.3, 0.001);
+			expect(buffer.getValueAtTime(0.29)).to.be.closeTo(0.3, 0.001);
+		});
+
 		it("correctly schedule an attack release envelope", async () => {
 			const e = {
 				attack: 0.08,

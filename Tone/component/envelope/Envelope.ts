@@ -397,11 +397,14 @@ export class Envelope extends ToneAudioNode<EnvelopeOptions> {
 			this._sig.setValueCurveAtTime(curve, time, attack, velocity);
 		}
 		// decay
-		if (decay && this.sustain < 1) {
+		if (this.sustain < 1) {
 			const decayValue = velocity * this.sustain;
 			const decayStart = time + attack;
 			this.log("decay", decayStart);
-			if (this._decayCurve === "linear") {
+			if (decay < this.sampleTime) {
+				// case where the decay time is 0 should set instantly
+				this._sig.setValueAtTime(decayValue, decayStart);
+			} else if (this._decayCurve === "linear") {
 				this._sig.linearRampToValueAtTime(
 					decayValue,
 					decay + decayStart
