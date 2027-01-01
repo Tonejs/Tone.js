@@ -3,6 +3,7 @@ import { expect } from "chai";
 import { BasicTests } from "../../test/helper/Basic.js";
 import { CompareToFile } from "../../test/helper/CompareToFile.js";
 import { InstrumentTest } from "../../test/helper/InstrumentTests.js";
+import { Offline } from "../../test/helper/Offline.js";
 import { NoiseSynth } from "./NoiseSynth.js";
 
 describe("NoiseSynth", () => {
@@ -47,6 +48,24 @@ describe("NoiseSynth", () => {
 			"noiseSynthRelease.wav",
 			4
 		);
+	});
+
+	context("Transport sync", () => {
+		it("stops when the transport is stopped", async () => {
+			const buffer = await Offline(({ transport }) => {
+				const noiseSynth = new NoiseSynth({
+					envelope: {
+						sustain: 0.5,
+						release: 0.1,
+					},
+				})
+					.sync()
+					.toDestination();
+				noiseSynth.triggerAttackRelease(1, 0);
+				transport.start(0).stop(0.3);
+			}, 0.8);
+			expect(buffer.getTimeOfLastSound()).to.be.closeTo(0.4, 0.01);
+		});
 	});
 
 	context("API", () => {
