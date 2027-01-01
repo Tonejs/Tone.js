@@ -89,6 +89,28 @@ describe("TickSource", () => {
 			source.dispose();
 		});
 
+		it("uses an offset which is set a rounding error before a restart", () => {
+			// one floating point step before 0.74
+			const justBefore = 0.7399999999999999;
+			const restarted = new TickSource(2);
+			restarted.start(0).stop(0.74).start(0.74);
+			restarted.setTicksAtTime(10, justBefore);
+			expect(restarted.getTicksAtTime(0.74)).to.be.closeTo(10, 0.01);
+			expect(restarted.getTicksAtTime(1.74)).to.be.closeTo(12, 0.01);
+			expect(restarted.getSecondsAtTime(1.74)).to.be.closeTo(6, 0.01);
+			restarted.dispose();
+
+			const resumed = new TickSource(2);
+			resumed.start(0).pause(0.74).start(0.74);
+			// memoize the ticks of the pause
+			resumed.getTicksAtTime(1);
+			resumed.getSecondsAtTime(1);
+			resumed.setTicksAtTime(10, justBefore);
+			expect(resumed.getTicksAtTime(1.74)).to.be.closeTo(12, 0.01);
+			expect(resumed.getSecondsAtTime(1.74)).to.be.closeTo(6, 0.01);
+			resumed.dispose();
+		});
+
 		it("ticks restart at 0 when started after stop", () => {
 			const source = new TickSource(3);
 			source.start(0).stop(1).start(2);
@@ -234,6 +256,16 @@ describe("TickSource", () => {
 			source.dispose();
 		});
 
+		it("getTimeOfTick remains accurate after pause and resume", () => {
+			const source = new TickSource(2);
+			source.start(0).pause(1).start(2);
+			// After 1s at 2 Hz, ticks = 2 when paused; resuming at t=2 means
+			// tick 4 lands at t=3 (not t=4).
+			expect(source.getTimeOfTick(4, 2.5)).to.be.closeTo(3, 0.001);
+			expect(source.getTimeOfTick(6, 2.5)).to.be.closeTo(4, 0.001);
+			source.dispose();
+		});
+
 		it("can cancel scheduled events", () => {
 			const source = new TickSource(1);
 			source.start(0).stop(3);
@@ -306,10 +338,11 @@ describe("TickSource", () => {
 			const source = new TickSource(4);
 			source.start(0.2).pause(2).start(3.5).stop(5);
 			let iterations = 0;
+			// paused at 7.2 ticks (t=2), so tick 8 lands 0.8 ticks (0.2s) after resume at t=3.7
 			const expectedTimes = [
-				1.2, 1.45, 1.7, 1.95, 3.5, 3.75, 4, 4.25, 4.5, 4.75,
+				1.2, 1.45, 1.7, 1.95, 3.7, 3.95, 4.2, 4.45, 4.7, 4.95,
 			];
-			const expectedTicks = [4, 5, 6, 7, 7, 8, 9, 10, 11, 12];
+			const expectedTicks = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 			source.forEachTickBetween(1, 7, (time, ticks) => {
 				expect(time).to.be.closeTo(expectedTimes[iterations], 0.001);
 				expect(ticks).to.equal(expectedTicks[iterations]);
@@ -384,15 +417,46 @@ describe("TickSource", () => {
 			const source = new TickSource(1);
 			source.start(0.5).pause(2).start(3);
 			let iterations = 0;
+			// paused at 1.5 ticks (t=2), so tick 2 lands 0.5 ticks (0.5s) after resume at t=3.5
 			const expectedTicks = [0, 1, 2];
-			const expectedTimes = [0.5, 1.5, 3];
-			source.forEachTickBetween(0, 3.1, (time, ticks) => {
+			const expectedTimes = [0.5, 1.5, 3.5];
+			source.forEachTickBetween(0, 3.6, (time, ticks) => {
 				expect(time).to.be.closeTo(expectedTimes[iterations], 0.001);
 				expect(ticks).to.equal(expectedTicks[iterations]);
 				iterations++;
 			});
 			expect(iterations).to.equal(expectedTicks.length);
 			source.dispose();
+		});
+
+		it("does not duplicate ticks or shift phase when pausing between whole ticks", () => {
+			for (const pauseFraction of [0.25, 0.75]) {
+				const source = new TickSource(10);
+				// pause at 3 + pauseFraction ticks, resume 0.5s later
+				const pauseTime = (3 + pauseFraction) / 10;
+				const resumeTime = pauseTime + 0.5;
+				const expectedTick4Time = resumeTime + (1 - pauseFraction) / 10;
+				source.start(0).pause(pauseTime).start(resumeTime);
+
+				const firedTicks: number[] = [];
+				const firedTimes: number[] = [];
+				source.forEachTickBetween(
+					0,
+					expectedTick4Time + 0.25,
+					(time, tick) => {
+						firedTimes.push(time);
+						firedTicks.push(tick);
+					}
+				);
+
+				expect(firedTicks).to.deep.equal([0, 1, 2, 3, 4, 5, 6]);
+				expect(firedTimes[4]).to.be.closeTo(expectedTick4Time, 1e-6);
+				expect(firedTimes[5]).to.be.closeTo(
+					expectedTick4Time + 0.1,
+					1e-6
+				);
+				source.dispose();
+			}
 		});
 
 		it("handles start and stop", () => {
@@ -406,6 +470,23 @@ describe("TickSource", () => {
 			});
 			expect(iterations).to.equal(3);
 			source.dispose();
+		});
+
+		it("visits every tick exactly once across block boundaries within epsilon of a tick", () => {
+			for (const eps of [-1e-8, 0, 1e-8]) {
+				const source = new TickSource(10);
+				source.start(0);
+				const split = 0.5 + eps; // tick 5 sits at 0.5s
+				const ticks: number[] = [];
+				source.forEachTickBetween(0, split, (_time, tick) =>
+					ticks.push(tick)
+				);
+				source.forEachTickBetween(split, 1, (_time, tick) =>
+					ticks.push(tick)
+				);
+				expect(ticks).to.deep.equal([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+				source.dispose();
+			}
 		});
 
 		it("handles multiple start and stop", () => {
@@ -637,6 +718,50 @@ describe("TickSource", () => {
 			source.dispose();
 		});
 
+		it("iterates from an offset which is set a rounding error before a restart", () => {
+			const source = new TickSource(2);
+			source.start(0).stop(0.74).start(0.74);
+			source.setTicksAtTime(10.5, 0.7399999999999999);
+			const fired: number[] = [];
+			source.forEachTickBetween(0.7, 1.8, (_, tick) => fired.push(tick));
+			expect(fired).to.deep.equal([10.5, 11, 12]);
+
+			// also when the range begins at the restart
+			fired.length = 0;
+			source.forEachTickBetween(0.74, 1.8, (_, tick) => fired.push(tick));
+			expect(fired).to.deep.equal([10.5, 11, 12]);
+			source.dispose();
+		});
+
+		it("does not skip the first tick when started just after an offset", () => {
+			for (const gap of [1e-9, 1e-8, 1e-7, 9e-7, 2e-6]) {
+				const source = new TickSource(384);
+				source.start(0).stop(0.5);
+				source.setTicksAtTime(10, 0.5);
+				source.start(0.5 + gap);
+				const fired: number[] = [];
+				source.forEachTickBetween(0.5, 0.507, (_, tick) =>
+					fired.push(tick)
+				);
+				expect(fired).to.deep.equal([10, 11, 12], `gap of ${gap}`);
+				source.dispose();
+			}
+		});
+
+		it("realigns to an offset which the callback sets a rounding error before a restart", () => {
+			const source = new TickSource(2);
+			source.start(0).stop(0.74).start(0.74);
+			const fired: number[] = [];
+			source.forEachTickBetween(0.74, 1.8, (_, tick) => {
+				fired.push(tick);
+				if (fired.length === 1) {
+					source.setTicksAtTime(10.5, 0.7399999999999999);
+				}
+			});
+			expect(fired).to.deep.equal([0, 11, 12]);
+			source.dispose();
+		});
+
 		it("does not fire a tick twice when started more than half a tick past an integer tick (#1500)", () => {
 			const source = new TickSource(2);
 			const start = 0.35;
@@ -659,6 +784,65 @@ describe("TickSource", () => {
 				);
 			}
 			source.dispose();
+		});
+
+		it("stops iterating when stop() or pause() is called inside the callback", () => {
+			const stoppedTicks: number[] = [];
+			const stopSource = new TickSource(100);
+			stopSource.start(0);
+			stopSource.forEachTickBetween(0, 0.2, (time, tick) => {
+				stoppedTicks.push(tick);
+				if (tick === 2) {
+					stopSource.stop(time);
+				}
+			});
+			expect(stoppedTicks).to.deep.equal([0, 1, 2]);
+			stopSource.dispose();
+
+			const pausedTicks: number[] = [];
+			const pauseSource = new TickSource(100);
+			pauseSource.start(0);
+			pauseSource.forEachTickBetween(0, 0.2, (time, tick) => {
+				pausedTicks.push(tick);
+				if (tick === 2) {
+					pauseSource.pause(time);
+				}
+			});
+			expect(pausedTicks).to.deep.equal([0, 1, 2]);
+			pauseSource.dispose();
+		});
+
+		it("updates remaining ticks when frequency changes inside the callback", () => {
+			// Speed up from 10 Hz to 40 Hz at tick 1 inside a [0, 0.2) window:
+			// tick 0 at 0.0, tick 1 at 0.1, then every 0.025s -> 0.125, 0.15, 0.175
+			const fastSource = new TickSource(10);
+			fastSource.start(0);
+			const fastTimes: number[] = [];
+			fastSource.forEachTickBetween(0, 0.2, (time, tick) => {
+				fastTimes.push(time);
+				if (tick === 1) {
+					fastSource.frequency.setValueAtTime(40, time);
+				}
+			});
+			expect(fastTimes.length).to.equal(5);
+			expect(fastTimes[2]).to.be.closeTo(0.125, 1e-6);
+			expect(fastTimes[4]).to.be.closeTo(0.175, 1e-6);
+			fastSource.dispose();
+
+			// Slow down from 40 Hz to 10 Hz at tick 1 across two frames: no double-fire
+			const slowSource = new TickSource(40);
+			slowSource.start(0);
+			const slowTicks: number[] = [];
+			const record = (time: number, tick: number) => {
+				slowTicks.push(tick);
+				if (tick === 1) {
+					slowSource.frequency.setValueAtTime(10, time);
+				}
+			};
+			slowSource.forEachTickBetween(0, 0.1, record);
+			slowSource.forEachTickBetween(0.1, 0.2, record);
+			expect(slowTicks).to.deep.equal([0, 1, 2]);
+			slowSource.dispose();
 		});
 	});
 

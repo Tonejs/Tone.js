@@ -1,5 +1,6 @@
 import { Seconds, Ticks } from "../type/Units.js";
 import { noOp } from "../util/Interface.js";
+import { floor, GTE } from "../util/Math.js";
 import type { TransportInstance as Transport } from "./Transport.js";
 
 export interface TransportEventOptions {
@@ -40,7 +41,7 @@ export class TransportEvent {
 	private _once: boolean;
 
 	/**
-	 * The remaining value between the passed in time, and Math.floor(time).
+	 * The remaining value between the passed in time, and floor(time).
 	 * This value is later added back when scheduling to get sub-tick precision.
 	 */
 	protected _remainderTime = 0;
@@ -57,8 +58,8 @@ export class TransportEvent {
 		this.transport = transport;
 		this.callback = options.callback;
 		this._once = options.once;
-		this.time = Math.floor(options.time);
-		this._remainderTime = options.time - this.time;
+		this.time = floor(options.time);
+		this._remainderTime = Math.max(0, options.time - this.time);
 	}
 
 	static getDefaults(): TransportEventOptions {
@@ -77,18 +78,23 @@ export class TransportEvent {
 	/**
 	 * Get the time and remainder time.
 	 */
-	protected get floatTime(): number {
+	protected get _floatTime(): number {
 		return this.time + this._remainderTime;
 	}
 
 	/**
 	 * Invoke the event callback.
 	 * @param  time  The AudioContext time in seconds of the event
+	 * @param offset The fraction of this tick already elapsed at the start.
 	 */
-	invoke(time: Seconds): void {
-		if (this.callback) {
-			const tickDuration = this.transport.bpm.getDurationOfTicks(1, time);
-			this.callback(time + this._remainderTime * tickDuration);
+	invoke(time: Seconds, offset: Ticks = 0): void {
+		if (this.callback && GTE(this._remainderTime, offset)) {
+			const remainder = Math.max(0, this._remainderTime - offset);
+			const timeOffset =
+				remainder > 0
+					? remainder * this.transport.bpm.getDurationOfTicks(1, time)
+					: 0;
+			this.callback(time + timeOffset);
 			if (this._once) {
 				this.transport.clear(this.id);
 			}

@@ -8,7 +8,8 @@ import {
 	Time,
 	TransportTime,
 } from "../core/type/Units.js";
-import { defaultArg, optionsFromArguments } from "../core/util/Defaults.js";
+import { optionsFromArguments } from "../core/util/Defaults.js";
+import { EQ, GTE, LT } from "../core/util/Math.js";
 import { StateTimeline } from "../core/util/StateTimeline.js";
 import {
 	isArray,
@@ -116,13 +117,14 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	start(time?: TransportTime, offset?: Time): this {
 		const ticks = this.toTicks(time);
 		if (this._state.getValueAtTime(ticks) !== "started") {
-			offset = defaultArg(offset, this._loop ? this._loopStart : 0);
-			if (this._loop) {
-				offset = defaultArg(offset, this._loopStart);
+			let computedOffset: Ticks;
+			if (isDefined(offset)) {
+				computedOffset = this.toTicks(offset);
+			} else if (this._loop) {
+				computedOffset = this._loopStart;
 			} else {
-				offset = defaultArg(offset, 0);
+				computedOffset = 0;
 			}
-			const computedOffset = this.toTicks(offset);
 			this._state.add({
 				id: -1,
 				offset: computedOffset,
@@ -144,27 +146,24 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	 * @param  offset
 	 */
 	private _startNote(event: ToneEvent, ticks: Ticks, offset: Ticks): void {
-		ticks -= offset;
 		if (this._loop) {
-			if (
-				event.startOffset >= this._loopStart &&
-				event.startOffset < this._loopEnd
-			) {
-				if (event.startOffset < offset) {
-					// start it on the next loop
-					ticks += this._getLoopDuration();
-				}
-				event.start(new TicksClass(this.context, ticks));
-			} else if (
-				event.startOffset < this._loopStart &&
-				event.startOffset >= offset
-			) {
-				event.loop = false;
-				event.start(new TicksClass(this.context, ticks));
+			if (GTE(event.startOffset, this._loopEnd)) {
+				return;
 			}
-		} else if (event.startOffset >= offset) {
-			event.start(new TicksClass(this.context, ticks));
+			if (LT(event.startOffset, this._loopStart)) {
+				if (LT(event.startOffset, offset)) {
+					return;
+				}
+				// play notes before loopStart once without looping
+				event.loop = false;
+			}
+		} else if (LT(event.startOffset, offset)) {
+			return;
 		}
+		event.start(
+			new TicksClass(this.context, ticks),
+			new TicksClass(this.context, offset)
+		);
 	}
 
 	get startOffset(): Ticks {
@@ -313,7 +312,7 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 		}
 		time = this.toTicks(time);
 		this._events.forEach((event) => {
-			if (event.startOffset === time) {
+			if (EQ(event.startOffset, time)) {
 				if (
 					isUndef(value) ||
 					(isDefined(value) && event.value === value)
@@ -339,7 +338,7 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	 * Cancel scheduled state change events: i.e. "start" and "stop".
 	 * @param after The time after which to cancel the scheduled events.
 	 */
-	cancel(after?: TransportTime | TransportTimeClass): this {
+	cancel(after: TransportTime | TransportTimeClass = 0): this {
 		this._forEach((event) => event.cancel(after));
 		this._state.cancel(this.toTicks(after));
 		return this;
@@ -390,8 +389,8 @@ export class Part<ValueType = any> extends ToneEvent<ValueType> {
 	private _testLoopBoundaries(event: ToneEvent): void {
 		if (
 			this._loop &&
-			(event.startOffset < this._loopStart ||
-				event.startOffset >= this._loopEnd)
+			(LT(event.startOffset, this._loopStart) ||
+				GTE(event.startOffset, this._loopEnd))
 		) {
 			event.cancel(0);
 		} else if (event.state === "stopped") {

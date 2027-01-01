@@ -1,6 +1,6 @@
 # Changelog
 
-## [15.5.80](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
+## [15.5.116](https://github.com/Tonejs/Tone.js/compare/15.1.22...HEAD)
 
 ### Features
 
@@ -18,6 +18,41 @@
 
 ### Bug Fixes
 
+- verifications for [#1158](https://github.com/Tonejs/Tone.js/pull/1158) and [#1256](https://github.com/Tonejs/Tone.js/pull/1256) ([#1614](https://github.com/Tonejs/Tone.js/pull/1614)) (`b56a6b0`)
+- **TickSource:** keep the position which is set right after a restart ([#1610](https://github.com/Tonejs/Tone.js/pull/1610)) (`21d146b`)
+- **Source:** cancel synced source state on Transport.cancel() ([#1568](https://github.com/Tonejs/Tone.js/pull/1568)) (`d3cb3e2`)
+- **TypeCheck:** isNote accepts the accidentals Frequency parses, rejects trailing junk ([#1606](https://github.com/Tonejs/Tone.js/pull/1606)) (`b7b2e6e`)
+- **clock:** fix Transport and TickSource pause, callback, cancel, and repeat edge cases ([#1609](https://github.com/Tonejs/Tone.js/pull/1609)) (`c63be63`)
+- **clock:** use epsilon ceil consistently across clock and transport ticks ([#1602](https://github.com/Tonejs/Tone.js/pull/1602)) (`6b0f191`)
+- **core:** clean up remaining floating-point edge cases in Time, Clock, Transport, and Timeline ([#1608](https://github.com/Tonejs/Tone.js/pull/1608)) (`4b8d146`)
+- **Part:** use epsilon comparisons for remove and loop boundaries ([#1603](https://github.com/Tonejs/Tone.js/pull/1603)) (`45487b1`)
+- **Transport:** use epsilon modulo in nextSubdivision ([#1601](https://github.com/Tonejs/Tone.js/pull/1601)) (`71fd088`)
+- **TransportRepeatEvent:** avoid adding sub-tick remainder twice on invoke ([#1600](https://github.com/Tonejs/Tone.js/pull/1600)) (`587646f`)
+- **TickParam:** guard quadratic solver against float rounding in getTimeOfTick ([#1599](https://github.com/Tonejs/Tone.js/pull/1599)) (`5ce271c`)
+- **TimeBase:** convert "samples" values to the class's units ([#1574](https://github.com/Tonejs/Tone.js/pull/1574)) (`0d3f5a5`)
+- **Transport:** cancel events at or after fractional tick times ([#1597](https://github.com/Tonejs/Tone.js/pull/1597)) (`2f4720e`)
+- **clock:** align TickSource after mid-tick pause and remove repeat drift ([#1598](https://github.com/Tonejs/Tone.js/pull/1598)) (`3aca8da`)
+- **TimeBase:** lengthen dotted notes in frequency units ([#1573](https://github.com/Tonejs/Tone.js/pull/1573)) (`d39b327`)
+- **Frequency:** return the ticks of one period from toTicks() ([#1558](https://github.com/Tonejs/Tone.js/pull/1558)) (`cf3bac2`)
+- reducing seconds -> ticks -> seconds conversions ([#1594](https://github.com/Tonejs/Tone.js/pull/1594)) (`7c677ec`)
+- **TransportTime:** keep relative times correct after a tempo change ([#1576](https://github.com/Tonejs/Tone.js/pull/1576)) (`5516513`)
+- **Transport:** events missed at fractional tick start offsets ([#1586](https://github.com/Tonejs/Tone.js/pull/1586)) (`56f7d84`)
+- **PolySynth:** release a note that is played again after releaseAll ([#1578](https://github.com/Tonejs/Tone.js/pull/1578)) (`b4c4559`)
+- **transport:** loop at loopEnd when it converts to just over a whole tick ([#1543](https://github.com/Tonejs/Tone.js/pull/1543)) (`801f45b`)
+- **Part:** cancel everything when cancel() is called without a time ([#1579](https://github.com/Tonejs/Tone.js/pull/1579)) (`f8c1fac`)
+- **transport:** don't land a tick early when seconds convert to just under a tick ([#1542](https://github.com/Tonejs/Tone.js/pull/1542)) (`c0d6645`)
+- **Solo:** unmute the other instances when a soloed one is disposed ([#1577](https://github.com/Tonejs/Tone.js/pull/1577)) (`2ad85c7`)
+- **ToneAudioWorklet:** keep the channel count fixed in native contexts ([#1591](https://github.com/Tonejs/Tone.js/pull/1591)) (`734c227`)
+- **ToneEvent:** don't throw in get() when value is null ([#1587](https://github.com/Tonejs/Tone.js/pull/1587)) (`6ee5349`)
+- **OnePoleFilter:** keep the filter stable at high frequencies ([#1588](https://github.com/Tonejs/Tone.js/pull/1588)) (`c6c395c`)
+- **Loop:** apply the mute option passed to the constructor ([#1581](https://github.com/Tonejs/Tone.js/pull/1581)) (`baf9dab`)
+- **OmniOscillator:** apply the mute option passed to the constructor ([#1582](https://github.com/Tonejs/Tone.js/pull/1582)) (`beff118`)
+- **Sequence:** reschedule edits to nested events ([#1566](https://github.com/Tonejs/Tone.js/pull/1566)) (`18ff813`)
+- **examples:** update docs links ([#1564](https://github.com/Tonejs/Tone.js/pull/1564)) (`09c4566`)
+- **Sequence:** forward state and cancel() to the internal Part ([#1563](https://github.com/Tonejs/Tone.js/pull/1563)) (`5bacb23`)
+- **Emitter:** remove once callback before invoking it ([#1562](https://github.com/Tonejs/Tone.js/pull/1562)) (`792db77`)
+- **Param:** evaluate chained setTargetAtTime curves in getValueAtTime ([#1559](https://github.com/Tonejs/Tone.js/pull/1559)) (`71b058f`)
+- linearRampToValue when time is the same on TickSignal ([#1561](https://github.com/Tonejs/Tone.js/pull/1561)) (`f99515b`)
 - finish loading mixed sample sources ([#1551](https://github.com/Tonejs/Tone.js/pull/1551)) (`6359d4a`)
 - use the smoothing passed to FFT ([#1550](https://github.com/Tonejs/Tone.js/pull/1550)) (`885db1d`)
 - **PatternGenerator:** play both values in alternateUp and alternateDown ([#1546](https://github.com/Tonejs/Tone.js/pull/1546)) (`8d6e28a`)

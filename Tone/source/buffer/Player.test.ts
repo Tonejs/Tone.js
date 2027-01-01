@@ -452,6 +452,43 @@ describe("Player", () => {
 			}, buffer.duration);
 		});
 
+		it("can seek repeatedly past the original buffer duration (#1158)", async () => {
+			// A 0.3s ramp sought back to 0 every 0.1s five times (up to 0.5s)
+			// should stay started and continue playing past the original 0.3s end.
+			const buff = await Offline(() => {
+				const duration = 0.3;
+				const ramp = new Float32Array(
+					Math.floor(getContext().sampleRate * duration)
+				);
+				for (let i = 0; i < ramp.length; i++) {
+					ramp[i] = 0.2 + (i / ramp.length) * 0.6;
+				}
+				const playerBuff = new ToneAudioBuffer().fromArray(ramp);
+				const player = new Player(playerBuff).toDestination();
+				player.start(0);
+				for (let n = 1; n <= 5; n++) {
+					player.seek(0, n * 0.1);
+				}
+				return (time) => {
+					whenBetween(time, 0, 0.78, () => {
+						expect(player.state).to.equal("started");
+					});
+					whenBetween(time, 0.82, Infinity, () => {
+						expect(player.state).to.equal("stopped");
+					});
+				};
+			}, 0.9);
+			// After the 5th seek at 0.5s, samples around 0.55s (well past the
+			// original 0.3s buffer end) should reflect the restarted ramp.
+			buff.forEachBetween(
+				(sample) => {
+					expect(sample).to.be.greaterThan(0.2);
+				},
+				0.51,
+				0.75
+			);
+		});
+
 		it("can seek to a position at the given time", async () => {
 			const buff = await Offline(() => {
 				const ramp = new Float32Array(

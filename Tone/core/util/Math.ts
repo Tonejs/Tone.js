@@ -26,10 +26,29 @@ export function LT(a: number, b: number): boolean {
 }
 
 /**
- * Test if A is less than B
+ * Test if A is less than or equal to B
+ */
+export function LTE(a: number, b: number): boolean {
+	return LT(a, b) || EQ(a, b);
+}
+
+/**
+ * Test if A is equal to B
  */
 export function EQ(a: number, b: number): boolean {
 	return Math.abs(a - b) < EPSILON;
+}
+
+/**
+ * Positive modulo in [0, modulus) that snaps values within EPSILON
+ * of 0 or `modulus` to 0.
+ */
+export function mod(value: number, modulus: number): number {
+	const remainder = ((value % modulus) + modulus) % modulus;
+	if (EQ(remainder, 0) || EQ(remainder, modulus)) {
+		return 0;
+	}
+	return remainder;
 }
 
 /**
@@ -37,4 +56,20 @@ export function EQ(a: number, b: number): boolean {
  */
 export function clamp(value: number, min: number, max: number): number {
 	return Math.max(Math.min(value, max), min);
+}
+
+/**
+ * Like Math.floor, but a value within EPSILON below an integer floors to
+ * that integer.
+ */
+export function floor(value: number): number {
+	return Math.floor(value + EPSILON);
+}
+
+/**
+ * Like Math.ceil, but a value within EPSILON above an integer ceils to
+ * that integer.
+ */
+export function ceil(value: number): number {
+	return Math.ceil(value - EPSILON);
 }

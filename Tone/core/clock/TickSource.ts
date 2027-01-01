@@ -5,6 +5,7 @@ import {
 import { Seconds, Ticks, Time } from "../type/Units.js";
 import { optionsFromArguments } from "../util/Defaults.js";
 import { readOnly } from "../util/Interface.js";
+import { ceil, EQ, floor, GTE, LT } from "../util/Math.js";
 import {
 	PlaybackState,
 	StateTimeline,
@@ -218,9 +219,12 @@ export class TickSource<
 				let periodStartTime = lastState.time;
 				// if there is an offset event in this period use that
 				const offsetEvent = this._tickOffset.get(e.time);
-				if (offsetEvent && offsetEvent.time >= lastState.time) {
+				if (offsetEvent && GTE(offsetEvent.time, lastState.time)) {
 					elapsedTicks = offsetEvent.ticks;
-					periodStartTime = offsetEvent.time;
+					periodStartTime = Math.max(
+						offsetEvent.time,
+						lastState.time
+					);
 				}
 				if (lastState.state === "started" && e.state !== "started") {
 					elapsedTicks +=
@@ -306,9 +310,12 @@ export class TickSource<
 				let periodStartTime = lastState.time;
 				// if there is an offset event in this period use that
 				const offsetEvent = this._tickOffset.get(e.time);
-				if (offsetEvent && offsetEvent.time >= lastState.time) {
+				if (offsetEvent && GTE(offsetEvent.time, lastState.time)) {
 					elapsedSeconds = offsetEvent.seconds;
-					periodStartTime = offsetEvent.time;
+					periodStartTime = Math.max(
+						offsetEvent.time,
+						lastState.time
+					);
 				}
 				if (lastState.state === "started" && e.state !== "started") {
 					elapsedSeconds += e.time - periodStartTime;
@@ -377,8 +384,21 @@ export class TickSource<
 		const event = this._state.get(before) as StateTimelineEvent;
 		const startTime = Math.max(offset.time, event.time);
 		const absoluteTicks =
-			this.frequency.getTicksAtTime(startTime) + tick - offset.ticks;
+			this.frequency.getTicksAtTime(startTime) +
+			tick -
+			this.getTicksAtTime(startTime);
 		return this.frequency.getTimeOfTick(absoluteTicks);
+	}
+
+	/**
+	 * Compute the frequency-tick origin aligned to whole ticks from a tick position at a given time.
+	 */
+	private _getTickOrigin(time: Seconds, ticks: Ticks): Ticks {
+		const origin = this.frequency.getTicksAtTime(time);
+		if (!EQ(ticks, Math.round(ticks))) {
+			return origin + (Math.ceil(ticks) - ticks);
+		}
+		return origin;
 	}
 
 	/**
@@ -412,23 +432,79 @@ export class TickSource<
 		let error: Error | null = null;
 
 		if (lastStateEvent?.state === "started") {
-			const origin = this.frequency.getTicksAtTime(lastStateEvent.time);
-			const endTicks = this.frequency.getTicksAtTime(endTime) - origin;
-			const tick = Math.ceil(
-				this.frequency.getTicksAtTime(
-					Math.max(lastStateEvent.time, startTime)
-				) - origin
+			const segmentStart = Math.max(lastStateEvent.time, startTime);
+			let activeOffset = this._tickOffset.get(segmentStart);
+			let origin: Ticks;
+			if (activeOffset && GTE(activeOffset.time, lastStateEvent.time)) {
+				// the offset can be a rounding error before the state event
+				const offsetTime = Math.max(
+					activeOffset.time,
+					lastStateEvent.time
+				);
+				origin = this._getTickOrigin(offsetTime, activeOffset.ticks);
+				if (
+					!EQ(activeOffset.ticks, Math.round(activeOffset.ticks)) &&
+					startTime <= offsetTime &&
+					offsetTime < endTime
+				) {
+					callback(offsetTime, activeOffset.ticks);
+					if (
+						this.disposed ||
+						this._state.getValueAtTime(offsetTime) !== "started"
+					) {
+						return this;
+					}
+				}
+			} else {
+				origin = this._getTickOrigin(
+					lastStateEvent.time,
+					this.getTicksAtTime(lastStateEvent.time)
+				);
+			}
+			let endTicks = this.frequency.getTicksAtTime(endTime);
+			let step = Math.max(
+				0,
+				ceil(this.frequency.getTicksAtTime(segmentStart) - origin)
 			);
-			for (let t = tick; t < endTicks; t++) {
-				const time = this.frequency.getTimeOfTick(origin + t);
+			while (LT(step, endTicks - origin)) {
+				const time = this.frequency.getTimeOfTick(origin + step);
+				if (this._state.getValueAtTime(time) !== "started") {
+					break;
+				}
 				try {
 					callback(time, Math.round(this.getTicksAtTime(time)));
 				} catch (e) {
 					error = e as Error;
 					break;
 				}
-				if (this.disposed) {
+				if (
+					this.disposed ||
+					this._state.getValueAtTime(time) !== "started"
+				) {
 					break;
+				}
+				endTicks = this.frequency.getTicksAtTime(endTime);
+				// If the callback jumped ticks (e.g. a fractional loopStart),
+				// realign `origin` to the first whole tick strictly after `time`.
+				const currentOffset = this._tickOffset.get(time);
+				if (
+					currentOffset &&
+					currentOffset !== activeOffset &&
+					GTE(currentOffset.time, lastStateEvent.time)
+				) {
+					activeOffset = currentOffset;
+					const offsetTime = Math.max(
+						currentOffset.time,
+						lastStateEvent.time
+					);
+					const ticksToNextWhole =
+						floor(currentOffset.ticks) + 1 - currentOffset.ticks;
+					origin =
+						this.frequency.getTicksAtTime(offsetTime) +
+						ticksToNextWhole;
+					step = 0;
+				} else {
+					step += 1;
 				}
 			}
 		}

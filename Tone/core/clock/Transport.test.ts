@@ -12,6 +12,7 @@ import {
 } from "../../../test/helper/Offline.js";
 import { Synth } from "../../instrument/Synth.js";
 import { Signal } from "../../signal/Signal.js";
+import { Ticks } from "../type/Ticks.js";
 import { Time } from "../type/Time.js";
 import { TransportTime } from "../type/TransportTime.js";
 import { noOp } from "../util/Interface.js";
@@ -108,6 +109,40 @@ describe("Transport", () => {
 			}, 0.4);
 			expect(looped).to.equal(true);
 		});
+
+		it("loops at loopEnd when it converts to just over a whole tick", async () => {
+			// at 67 bpm, "1:2:0" converts to 1152.0000000000002 ticks
+			let invokedAtLoopEnd = false;
+			let loops = 0;
+			await Offline(({ transport }) => {
+				transport.bpm.value = 67;
+				transport.loop = true;
+				transport.loopEnd = "1:2:0";
+				transport.on("loop", () => loops++);
+				transport.schedule(() => {
+					invokedAtLoopEnd = true;
+				}, "1:2:0");
+				transport.start(0);
+			}, 5.5);
+			expect(loops).to.equal(1);
+			expect(invokedAtLoopEnd).to.equal(false);
+		});
+
+		it("does not trigger events scheduled at loopEnd between bars 11 and 12 at 110 bpm (#1000)", async () => {
+			let loopStartCalls = 0;
+			let loopEndCalls = 0;
+			await Offline(({ transport }) => {
+				transport.bpm.value = 110;
+				transport.loop = true;
+				transport.loopStart = "11:0:0";
+				transport.loopEnd = "12:0:0";
+				transport.schedule(() => loopStartCalls++, "11:0:0");
+				transport.schedule(() => loopEndCalls++, "12:0:0");
+				transport.start(0, "11:0:0");
+			}, 3);
+			expect(loopStartCalls).to.equal(2);
+			expect(loopEndCalls).to.equal(0);
+		});
 	});
 
 	context("nextSubdivision", () => {
@@ -148,6 +183,27 @@ describe("Transport", () => {
 						);
 					});
 				};
+			}, 0.1);
+		});
+
+		it("advances consistently when position is within epsilon of a subdivision boundary", async () => {
+			await Offline(({ transport }) => {
+				// 120 BPM, 192 PPQ = 384 ticks/s; one "4n" is 192 ticks (0.5s)
+				transport.start(0, (192 - 1e-7) / 384);
+				expect(transport.nextSubdivision("4n")).to.be.closeTo(
+					0.5,
+					1e-4
+				);
+				transport.stop(0).start(0, (192 + 1e-7) / 384);
+				expect(transport.nextSubdivision("4n")).to.be.closeTo(
+					0.5,
+					1e-4
+				);
+				transport.stop(0).start(0, 191 / 384);
+				expect(transport.nextSubdivision("4n")).to.be.closeTo(
+					1 / 384,
+					1e-4
+				);
 			}, 0.1);
 		});
 	});
@@ -251,6 +307,26 @@ describe("Transport", () => {
 			}, 0.7);
 		});
 
+		it("continues invoking scheduled callbacks when a bpm ramp restarts at its end time", async () => {
+			let count = 0;
+			await Offline((context) => {
+				const transport = new TransportInstance({ context });
+				transport.bpm.setValueAtTime(60, 0);
+				transport.bpm.linearRampToValueAtTime(120, 2);
+				transport.bpm.setValueAtTime(60, 2);
+				transport.bpm.linearRampToValueAtTime(120, 4);
+				transport.scheduleRepeat(
+					() => {
+						count++;
+					},
+					"16n",
+					0
+				);
+				transport.start(0);
+			}, 3.5);
+			expect(count).to.equal(21);
+		});
+
 		it("can set the current position in seconds", () => {
 			return Offline((context) => {
 				const transport = new TransportInstance({ context });
@@ -350,6 +426,35 @@ describe("Transport", () => {
 				transport.ticks = 100;
 				expect(callCount).to.equal(1);
 			}, 0.1);
+		});
+
+		it("setting seconds or position on a tick boundary lands on that tick", async () => {
+			await Offline(({ transport }) => {
+				transport.bpm.value = 90;
+				// 7 eighth-note triplets is 448 ticks, but in seconds it
+				// converts back to 447.99999999999994 ticks
+				const seconds = Time("8t").toSeconds() * 7;
+				transport.seconds = seconds;
+				expect(transport.ticks).to.equal(448);
+				transport.ticks = 0;
+				transport.position = seconds;
+				expect(transport.ticks).to.equal(448);
+			}, 0.1);
+		});
+
+		it("invokes an event scheduled on the tick boundary it seeks to", async () => {
+			let wasCalled = false;
+			await Offline(({ transport }) => {
+				transport.bpm.value = 90;
+				const seconds = Time("8t").toSeconds() * 7;
+				transport.seconds = seconds;
+				transport.schedule((time) => {
+					expect(time).to.be.at.least(0);
+					wasCalled = true;
+				}, seconds);
+				transport.start();
+			}, 0.2);
+			expect(wasCalled).to.be.true;
 		});
 	});
 
@@ -532,6 +637,78 @@ describe("Transport", () => {
 	});
 
 	context("schedule", () => {
+		for (const tick of [1000.25, 1000.5, 1000.75, 1000.99]) {
+			it(`fires once at the start time when starting at tick ${tick}`, async () => {
+				const times: number[] = [];
+				await Offline((context) => {
+					const transport = new TransportInstance({ context });
+					const offset = tick / 384; // 120 BPM, 192 PPQ
+					transport.schedule((time) => times.push(time), offset);
+					transport.start(0.01, offset);
+				}, 0.03);
+				expect(times).to.have.length(1);
+				expect(times[0]).to.be.closeTo(0.01, 1e-8);
+			});
+		}
+
+		it("skips earlier events and keeps the next tick aligned", async () => {
+			const times: number[] = [];
+			await Offline((context) => {
+				const transport = new TransportInstance({ context });
+				for (const tick of [10.25, 10.875, 11]) {
+					transport.schedule((time) => times.push(time), tick / 384);
+				}
+				transport.start(0, 10.75 / 384);
+			}, 0.02);
+			expect(times).to.have.length(2);
+			expect(times[0]).to.be.closeTo(0.125 / 384, 1e-8);
+			expect(times[1]).to.be.closeTo(0.25 / 384, 1e-8);
+		});
+
+		it("fires once when starting at a float-drifted tick boundary or fractional offset at 90 bpm", async () => {
+			const boundaryTimes: number[] = [];
+			await Offline(({ transport }) => {
+				transport.bpm.value = 90;
+				const offset = Time("8t").toSeconds() * 7; // 447.99999999999994 ticks
+				transport.schedule((time) => boundaryTimes.push(time), offset);
+				transport.start(0.01, offset);
+			}, 0.05);
+			expect(boundaryTimes).to.have.length(1);
+			expect(boundaryTimes[0]).to.be.closeTo(0.01, 1e-6);
+
+			const fractionalTimes: number[] = [];
+			await Offline(({ transport }) => {
+				transport.bpm.value = 90;
+				transport.schedule((time) => fractionalTimes.push(time), 0.7);
+				transport.start(0.01, 0.7);
+			}, 0.05);
+			expect(fractionalTimes).to.have.length(1);
+			expect(fractionalTimes[0]).to.be.closeTo(0.01, 1e-6);
+		});
+
+		it("stays aligned to whole ticks after looping back to a fractional loopStart", async () => {
+			const events: Array<{ tick: number; time: number }> = [];
+			await Offline(({ transport }) => {
+				transport.loop = true;
+				transport.loopStart = 10.75 / 384;
+				transport.loopEnd = 20 / 384;
+				for (const tick of [10.25, 10.875, 11]) {
+					transport.schedule(
+						(time) => events.push({ tick, time }),
+						tick / 384
+					);
+				}
+				transport.start(0);
+			}, 25 / 384);
+			// First pass fires all 3 (10.25, 10.875, 11); after looping at tick 20
+			// back to 10.75, 10.25 is skipped while 10.875 and 11 fire at 20.125 and 20.25.
+			expect(events.map((e) => e.tick)).to.deep.equal([
+				10.25, 10.875, 11, 10.875, 11,
+			]);
+			expect(events[3].time).to.be.closeTo(20.125 / 384, 1e-8);
+			expect(events[4].time).to.be.closeTo(20.25 / 384, 1e-8);
+		});
+
 		it("can schedule an event on the timeline", () => {
 			return Offline((context) => {
 				const transport = new TransportInstance({ context });
@@ -600,6 +777,174 @@ describe("Transport", () => {
 				transport.cancel(0);
 				transport.start(0);
 			});
+		});
+
+		it("cancels scheduled and scheduleOnce events at or after a fractional tick", async () => {
+			const fired: number[] = [];
+			await Offline((context) => {
+				const transport = new TransportInstance({ context });
+				// 120 BPM, 192 PPQ = 384 ticks/s; 0.1s is 38.4 ticks.
+				// Schedule out of sub-tick order within tick 38 to verify
+				// filtering does not depend on insertion order.
+				transport.schedule(() => fired.push(39), 39 / 384);
+				transport.schedule(() => fired.push(38.8), 38.8 / 384);
+				transport.scheduleOnce(() => fired.push(38.4), 0.1);
+				transport.schedule(() => fired.push(38.4), 0.1);
+				transport.scheduleOnce(() => fired.push(38.1), 38.1 / 384);
+				transport.cancel(0.1);
+				transport.start(0);
+			}, 0.15);
+			expect(fired).to.deep.equal([38.1]);
+		});
+
+		it("cancels scheduleRepeat events starting at or after a fractional tick", async () => {
+			const cancelledFired: number[] = [];
+			const keptFired: number[] = [];
+			await Offline((context) => {
+				const transport = new TransportInstance({ context });
+				// 0.1s = 38.4 ticks at 120 BPM, 192 PPQ
+				transport.scheduleRepeat(
+					(time) => cancelledFired.push(time),
+					0.05,
+					0.1
+				);
+				transport.scheduleRepeat(
+					(time) => keptFired.push(time),
+					0.05,
+					38.1 / 384
+				);
+				transport.cancel(0.1);
+				transport.start(0);
+			}, 0.24);
+			expect(cancelledFired).to.deep.equal([]);
+			expect(keptFired).to.have.lengthOf(3);
+			expect(keptFired[0]).to.be.closeTo(38.1 / 384, 0.005);
+		});
+
+		it("keeps active scheduleRepeat events started before after when cancelling while running", async () => {
+			const keptFired: number[] = [];
+			const cancelledFired: number[] = [];
+			await Offline(({ transport }) => {
+				transport.scheduleRepeat(
+					(time) => keptFired.push(time),
+					0.05,
+					0
+				);
+				transport.schedule((time) => cancelledFired.push(time), 0.2);
+				transport.start(0);
+				return atTime(0.08, () => {
+					transport.cancel(0.15);
+				});
+			}, 0.27);
+			expect(cancelledFired).to.deep.equal([]);
+			expect(keptFired).to.have.lengthOf(6);
+		});
+
+		it("updates clock ticks before emitting 'ticks' and allows seeking when paused mid-tick", () => {
+			return Offline(({ transport }) => {
+				let observedTicks = -1;
+				transport.on("ticks", () => {
+					observedTicks = transport.getTicksAtTime(transport.now());
+				});
+				transport.ticks = 500;
+				expect(observedTicks).to.equal(500);
+
+				// Paused mid-tick at 0.5: setting ticks = 1 should not no-op even
+				// though Math.ceil(0.5) === 1.
+				transport.setTicksAtTime(0.5, 0);
+				observedTicks = -1;
+				transport.ticks = 1;
+				expect(observedTicks).to.equal(1);
+				expect(transport.getTicksAtTime(0)).to.equal(1);
+			});
+		});
+
+		it("invokes an event at 0 when started just after 0", async () => {
+			const fired: number[] = [];
+			await Offline(({ transport }) => {
+				transport.schedule((time) => fired.push(time), 0);
+				transport.start(1e-7);
+			}, 0.1);
+			expect(fired).to.have.lengthOf(1);
+		});
+
+		it("can set the position right after a stop and start", () => {
+			return Offline(({ transport }) => {
+				transport.start(0);
+				// Sweep across render frames so we hit timestamps where
+				// getTimeOfTick(getTicksAtTime(now)) rounds just below now.
+				return () => {
+					transport.stop().start();
+					transport.seconds = 2;
+					expect(transport.seconds).to.be.closeTo(2, 0.01);
+				};
+			}, 1);
+		});
+
+		it("does not reset position to 0 when redefining loop points after stop (#1078)", () => {
+			return Offline(({ transport }) => {
+				transport.loop = true;
+				transport.setLoopPoints(8, 15);
+				transport.seconds = 8;
+				transport.start(0);
+				let restartTime = 0;
+				return [
+					atTime(
+						0.2,
+						holdClock(transport, (time) => {
+							restartTime = time;
+							transport.stop();
+							transport.setLoopPoints(4, 6);
+							transport.seconds = 4;
+							expect(transport.seconds).to.be.closeTo(4, 0.01);
+							transport.start();
+						})
+					),
+					atTime(0.35, (time) => {
+						expect(transport.seconds).to.be.closeTo(
+							4 + (time - restartTime),
+							0.02
+						);
+					}),
+				];
+			}, 0.4);
+		});
+
+		it("preserves fractional tick precision in loopStart and loopEnd getters", () => {
+			return Offline(({ transport }) => {
+				transport.bpm.value = 123;
+				transport.loopStart = 0.5;
+				transport.loopEnd = 1.5;
+				expect(transport.loopStart).to.be.closeTo(0.5, 1e-6);
+				expect(transport.loopEnd).to.be.closeTo(1.5, 1e-6);
+			});
+		});
+
+		it("does not scale repeat step epsilon for long intervals", async () => {
+			const fired: number[] = [];
+			await Offline(({ transport }) => {
+				// 16m = 12288 ticks; starting 0.01 ticks past 0 should not snap back
+				// to step 0 or leak a duplicate event.
+				transport.scheduleRepeat((time) => fired.push(time), "16m", 0);
+				transport.start(0, 0.01 / 384);
+			}, 0.1);
+			expect(fired).to.deep.equal([]);
+		});
+
+		it("cancels an event on a tick boundary when after converts just under it", async () => {
+			const fired: string[] = [];
+			await Offline(({ transport }) => {
+				transport.bpm.value = 130;
+				// 3 sixteenth notes is 144 ticks ("0:0:3"), which converts via seconds
+				// to 143.99999999999997 ticks
+				const boundary = Time("16n").toSeconds() * 3;
+				transport.schedule(() => fired.push("before"), Ticks(143.5));
+				transport.schedule(() => fired.push("at-seconds"), boundary);
+				transport.schedule(() => fired.push("at-musical"), "0:0:3");
+				transport.cancel(boundary);
+				transport.start(0, "143i");
+			}, 0.05);
+			expect(fired).to.deep.equal(["before"]);
 		});
 
 		it("scheduled event anywhere along the timeline", async () => {
@@ -907,6 +1252,44 @@ describe("Transport", () => {
 			}, 0.3);
 			expect(invocations).to.equal(2);
 		});
+
+		it("fires at the exact start offset on fractional-tick repeat boundaries", async () => {
+			const times: number[] = [];
+			await Offline(({ transport }) => {
+				transport.scheduleRepeat(
+					(time) => {
+						times.push(time);
+					},
+					0.1,
+					0
+				);
+				// At 120 bpm, 0.3s / 0.1s in ticks evaluates to 3.000000000000001
+				transport.start(0, 0.3);
+			}, 0.25);
+			expect(times.length).to.equal(3);
+			expect(times[0]).to.be.closeTo(0, 0.001);
+			expect(times[1]).to.be.closeTo(0.1, 0.001);
+			expect(times[2]).to.be.closeTo(0.2, 0.001);
+		});
+
+		it("does not accumulate drift on fractional-tick repeat intervals", async () => {
+			const times: number[] = [];
+			await Offline(({ transport }) => {
+				transport.bpm.value = 67;
+				transport.scheduleRepeat(
+					(time) => {
+						times.push(time);
+					},
+					0.05,
+					0
+				);
+				transport.start(0);
+			}, 1.01);
+			expect(times.length).to.equal(21);
+			times.forEach((time, i) => {
+				expect(time).to.be.closeTo(i * 0.05, 1e-5);
+			});
+		});
 	});
 
 	context("scheduleOnce", () => {
@@ -1115,6 +1498,19 @@ describe("Transport", () => {
 			}, 0.7);
 			expect(loops).to.equal(5);
 		});
+
+		it("emits the 'cancel' event with the cancel time in seconds", async () => {
+			const times: number[] = [];
+			await Offline((context) => {
+				const transport = new TransportInstance({ context });
+				transport.on("cancel", (after) => {
+					times.push(after);
+				});
+				transport.cancel();
+				transport.cancel("4n");
+			}, 0.1);
+			expect(times).to.deep.equal([0, 0.5]);
+		});
 	});
 
 	context("swing", () => {
@@ -1168,6 +1564,21 @@ describe("Transport", () => {
 				transport.start(0).stop(0.7);
 			}, 0.7);
 			expect(invocations).to.equal(4);
+		});
+
+		it("does not apply swing to a fractional start offset on a downbeat tick", async () => {
+			let firedTime = -1;
+			await Offline(({ transport }) => {
+				transport.swing = 1;
+				transport.swingSubdivision = "8n";
+				// 192.4 ticks is inside the downbeat tick 192 at 120 BPM (384 ticks/s)
+				const offsetSeconds = 192.4 / 384;
+				transport.schedule((time) => {
+					firedTime = time;
+				}, offsetSeconds);
+				transport.start(0, offsetSeconds);
+			}, 0.2);
+			expect(firedTime).to.be.closeTo(0, 0.001);
 		});
 	});
 });

@@ -12,7 +12,7 @@ import { Decibels, Seconds, Time } from "../core/type/Units.js";
 import { assert, assertContextRunning } from "../core/util/Debug.js";
 import { defaultArg } from "../core/util/Defaults.js";
 import { noOp, readOnly } from "../core/util/Interface.js";
-import { GT } from "../core/util/Math.js";
+import { GT, LTE } from "../core/util/Math.js";
 import {
 	BasicPlaybackState,
 	StateTimeline,
@@ -104,6 +104,7 @@ export abstract class Source<
 	 */
 	private _syncedStart: (time: Seconds, offset: Seconds) => void = noOp;
 	private _syncedStop: (time: Seconds) => void = noOp;
+	private _syncedCancel: (after: Seconds) => void = noOp;
 
 	constructor(options: SourceOptions) {
 		super(options);
@@ -338,7 +339,7 @@ export abstract class Source<
 					if (
 						stateEvent &&
 						stateEvent.state === "started" &&
-						stateEvent.time !== offset
+						GT(offset, stateEvent.time)
 					) {
 						// get the offset
 						const startOffset =
@@ -348,7 +349,7 @@ export abstract class Source<
 							duration =
 								this.toSeconds(stateEvent.duration) -
 								startOffset;
-							if (duration <= 0) {
+							if (LTE(duration, 0)) {
 								return;
 							}
 						}
@@ -371,11 +372,25 @@ export abstract class Source<
 					this._stop(time);
 				}
 			};
+			this._syncedCancel = (after) => {
+				const transport = this.context.transport;
+				const wasStarted =
+					transport.state === "started" &&
+					this._state.getValueAtTime(transport.seconds) === "started";
+				this._state.cancel(after);
+				if (
+					wasStarted &&
+					this._state.getValueAtTime(transport.seconds) !== "started"
+				) {
+					this._stop(this.now());
+				}
+			};
 			this.context.transport.on("start", this._syncedStart);
 			this.context.transport.on("loopStart", this._syncedStart);
 			this.context.transport.on("stop", this._syncedStop);
 			this.context.transport.on("pause", this._syncedStop);
 			this.context.transport.on("loopEnd", this._syncedStop);
+			this.context.transport.on("cancel", this._syncedCancel);
 		}
 		return this;
 	}
@@ -391,6 +406,7 @@ export abstract class Source<
 			this.context.transport.off("loopEnd", this._syncedStop);
 			this.context.transport.off("start", this._syncedStart);
 			this.context.transport.off("loopStart", this._syncedStart);
+			this.context.transport.off("cancel", this._syncedCancel);
 		}
 		this._synced = false;
 		// clear all of the scheduled ids

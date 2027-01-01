@@ -161,15 +161,19 @@ describe("TimeClass", () => {
 
 		it("converts time into ticks", () => {
 			return Offline(({ transport }) => {
-				expect(Time("2n").toTicks()).to.closeTo(2 * transport.PPQ, 0.1);
-				// floating point checks
-				const bpmOrig = transport.bpm.value;
+				expect(Time("2n").toTicks()).to.equal(2 * transport.PPQ);
+				expect(Time(Frequency(2)).toTicks()).to.equal(transport.PPQ);
+				// musical notation, ticks, and TimeObjects convert directly
+				// without seconds round-trip drift across tempos
+				transport.bpm.value = 67;
+				expect(Time("1:2:0").toTicks()).to.equal(6 * transport.PPQ);
+				expect(Time("100i").toTicks()).to.equal(100);
+				expect(Time(Ticks(100)).toTicks()).to.equal(100);
+				expect(Time({ "4n": 1, "8t": 2 }).toTicks()).to.equal(320);
+				transport.bpm.value = 90;
+				expect(Time("8t").toTicks()).to.equal(64);
 				transport.bpm.value = 100;
-				expect(Time("0:1:3").toTicks()).to.closeTo(
-					1.75 * transport.PPQ,
-					0.1
-				);
-				transport.bpm.value = bpmOrig;
+				expect(Time("0:1:3").toTicks()).to.equal(1.75 * transport.PPQ);
 			});
 		});
 

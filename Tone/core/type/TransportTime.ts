@@ -1,5 +1,6 @@
 import { getContext } from "../Global.js";
 import { Seconds, Ticks } from "../type/Units.js";
+import { ceil } from "../util/Math.js";
 import { isDefined } from "../util/TypeCheck.js";
 import { TimeClass } from "./Time.js";
 import { TimeBaseUnit, TimeExpression, TimeValue } from "./TimeBase.js";
@@ -27,15 +28,45 @@ export class TransportTimeClass<
 	 * Return the time in ticks.
 	 */
 	toTicks(): Ticks {
-		if (isDefined(this._val)) {
-			return super.toTicks();
-		}
-		// read the transport's actual current tick instead of re-deriving it
-		// from elapsed seconds at the current bpm, which ignores tempo changes.
-		// round up to the next tick since the current one may already be
-		// in the middle of being processed by the clock.
 		const transport = this.context.transport;
-		return Math.ceil(transport.getTicksAtTime(transport.now()));
+		if (!isDefined(this._val)) {
+			// read the transport's actual current tick instead of re-deriving it
+			// from elapsed seconds at the current bpm, which ignores tempo changes.
+			// round up to the next tick since the current one may already be
+			// in the middle of being processed by the clock.
+			return ceil(transport.getTicksAtTime(transport.now()));
+		}
+		const matched = this._matchExpression();
+		if (matched?.unit === "quantize") {
+			if (transport.state !== "started") {
+				return 0;
+			}
+			return transport.getTicksAtTime(
+				transport.nextSubdivision(matched.captures[0])
+			);
+		}
+		if (matched?.unit === "now") {
+			const currentTicks = transport.getTicksAtTime(transport.now());
+			const offset = new TransportTimeClass(
+				this.context,
+				matched.captures[0]
+			).toTicks();
+			if (offset < 0) {
+				return currentTicks + offset;
+			}
+			// at least the next tick since the current one may already be
+			// in the middle of being processed by the clock.
+			return Math.max(currentTicks + offset, ceil(currentTicks));
+		}
+		return super.toTicks();
+	}
+
+	/**
+	 * Return the transport's position at the given AudioContext time in this
+	 * class's units (seconds for TransportTime, ticks for Ticks).
+	 */
+	protected _getTransportTimeAt(time: Seconds): Type {
+		return this.context.transport.getSecondsAtTime(time) as Type;
 	}
 
 	protected _getExpressions(): TimeExpression<Type> {
@@ -44,14 +75,12 @@ export class TransportTimeClass<
 		// instead of AudioContext time.
 		expressions.quantize = {
 			method: (capture: string): Type => {
-				const quantTo = new TimeClass(this.context, capture).valueOf();
+				if (this.context.transport.state !== "started") {
+					return 0 as Type;
+				}
 				const nextSubdivisionAudioTime =
-					this.context.transport.nextSubdivision(quantTo);
-				return this._secondsToUnits(
-					this.context.transport.getSecondsAtTime(
-						nextSubdivisionAudioTime
-					)
-				);
+					this.context.transport.nextSubdivision(capture);
+				return this._getTransportTimeAt(nextSubdivisionAudioTime);
 			},
 			regexp: /^@(.+)/,
 		};

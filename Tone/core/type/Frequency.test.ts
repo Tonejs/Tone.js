@@ -4,6 +4,7 @@ import { Midi as TonalMidi, Note } from "tonal";
 import { BasicTests } from "../../../test/helper/Basic.js";
 import { Offline } from "../../../test/helper/Offline.js";
 import { getContext } from "../Global.js";
+import { isNote } from "../util/TypeCheck.js";
 import { Frequency, FrequencyClass } from "./Frequency.js";
 import { Midi } from "./Midi.js";
 import { Ticks } from "./Ticks.js";
@@ -105,6 +106,14 @@ describe("FrequencyClass", () => {
 				expect(Frequency("4n").valueOf()).to.equal(2);
 				expect(Frequency("8n").valueOf()).to.equal(4);
 				expect(Frequency(16, "n").valueOf()).to.equal(8);
+				// a dotted note lasts 1.5 times as long, so its frequency is lower
+				expect(Frequency("4n.").valueOf()).to.be.closeTo(4 / 3, 0.0001);
+				expect(Frequency("8n.").valueOf()).to.be.closeTo(8 / 3, 0.0001);
+				expect(Frequency("1n.").valueOf()).to.be.closeTo(1 / 3, 0.0001);
+				expect(Frequency("4n.").toSeconds()).to.be.closeTo(
+					Time("4n.").toSeconds(),
+					0.0001
+				);
 				transport.bpm.value = 60;
 				transport.timeSignature = [5, 4];
 				expect(Frequency("1m").valueOf()).to.equal(1 / 5);
@@ -152,11 +161,49 @@ describe("FrequencyClass", () => {
 			);
 		});
 
+		it("evaluates samples", () => {
+			return Offline((context) => {
+				// one cycle of N samples has a frequency of sampleRate / N
+				expect(
+					new FrequencyClass(
+						context,
+						`${context.sampleRate / 4}samples`
+					).valueOf()
+				).to.be.closeTo(4, 0.0001);
+				expect(
+					new FrequencyClass(
+						context,
+						`${context.sampleRate * 2}samples`
+					).valueOf()
+				).to.be.closeTo(0.5, 0.0001);
+			});
+		});
+
 		it("evaluates hz", () => {
 			expect(Frequency(48, "hz").valueOf()).to.equal(48);
 			expect(Frequency(480, "hz").valueOf()).to.equal(480);
 		});
 
+		it("accepts sharp and flat symbols in note names", () => {
+			expect(isNote("F♯4")).to.be.true;
+			expect(isNote("B♭-1")).to.be.true;
+			expect(Frequency("F♯4").toFrequency()).to.equal(
+				Frequency("F#4").toFrequency()
+			);
+			expect(Midi("B♭-1").toMidi()).to.equal(Midi("Bb-1").toMidi());
+		});
+
+		it("isNote accepts the accidentals Frequency parses, and nothing after the octave", () => {
+			expect(isNote("C##4")).to.be.true;
+			expect(isNote("C###4")).to.be.true;
+			expect(isNote("Cx#4")).to.be.true;
+			expect(isNote("C#x4")).to.be.true;
+			expect(isNote("Dbbb4")).to.be.true;
+			expect(Midi("C##4").toMidi()).to.equal(Midi("D4").toMidi());
+			expect(isNote("C4xyz")).to.be.false;
+			expect(isNote("C4.5")).to.be.false;
+	});
+		
 		it("can convert notes into frequencies", () => {
 			expect(Frequency("C4").valueOf()).to.be.closeTo(
 				Note.freq("C4") as number,
@@ -313,6 +360,20 @@ describe("FrequencyClass", () => {
 		it("can convert hertz to seconds", () => {
 			expect(Frequency(4).toSeconds()).to.equal(0.25);
 			expect(Frequency("2hz").toSeconds()).to.equal(0.5);
+		});
+
+		it("converts frequency into the ticks of one period", () => {
+			return Offline(({ transport }) => {
+				expect(Frequency("4n").toTicks()).to.equal(transport.PPQ);
+				expect(Frequency("8n").toTicks()).to.equal(transport.PPQ / 2);
+				expect(Frequency("2n").toTicks()).to.equal(transport.PPQ * 2);
+				expect(Frequency("1m").toTicks()).to.equal(transport.PPQ * 4);
+				// 1hz is one second, which is two quarter notes at 120bpm
+				expect(Frequency(1).toTicks()).to.equal(transport.PPQ * 2);
+				expect(Ticks(Frequency("8n")).valueOf()).to.equal(
+					transport.PPQ / 2
+				);
+			});
 		});
 	});
 });

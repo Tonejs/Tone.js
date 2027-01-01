@@ -1,6 +1,7 @@
 import { css, html, LitElement } from "lit";
-import { customElement, query, state } from "lit/decorators.js";
+import { customElement, query } from "lit/decorators.js";
 
+import exampleList from "../../ExampleList.json";
 import { font, lightGray } from "../styles";
 
 /**
@@ -8,17 +9,14 @@ import { font, lightGray } from "../styles";
  */
 type ExampleList = Record<string, Record<string, string>>;
 
+const EXAMPLES: ExampleList = exampleList;
+const SCROLL_STORAGE_KEY = "tone-sidebar-scroll";
+
 /**
  * The list of all of the examples
  */
 @customElement("tone-sidebar")
 export class ToneSidebar extends LitElement {
-	@state()
-	private _loading = true;
-
-	@state()
-	private _examples: ExampleList = {};
-
 	@query("li[selected]")
 	private _selected: HTMLLIElement;
 
@@ -65,17 +63,56 @@ export class ToneSidebar extends LitElement {
 		}
 	`;
 
-	protected override async firstUpdated() {
-		const response = await fetch("./ExampleList.json");
-		if (response.ok) {
-			this._examples = await response.json();
-			this._loading = false;
-			await this.updateComplete;
-			// scroll the selected example to the middle of the list
-			if (this._selected) {
-				this.scrollTop =
-					this._selected.offsetTop - this.clientHeight / 2;
+	override connectedCallback() {
+		super.connectedCallback();
+		window.addEventListener("pagehide", this._saveScroll);
+	}
+
+	override disconnectedCallback() {
+		super.disconnectedCallback();
+		window.removeEventListener("pagehide", this._saveScroll);
+	}
+
+	private _saveScroll = () => {
+		try {
+			sessionStorage.setItem(SCROLL_STORAGE_KEY, String(this.scrollTop));
+		} catch {
+			// ignore storage errors in restricted browsing contexts
+		}
+	};
+
+	private _loadScroll(): number | null {
+		try {
+			const saved = sessionStorage.getItem(SCROLL_STORAGE_KEY);
+			if (saved !== null) {
+				const value = Number(saved);
+				if (Number.isFinite(value)) {
+					return value;
+				}
 			}
+		} catch {
+			// ignore storage errors in restricted browsing contexts
+		}
+		return null;
+	}
+
+	protected override firstUpdated() {
+		const savedScroll = this._loadScroll();
+		if (savedScroll !== null) {
+			this.scrollTop = savedScroll;
+			if (this._selected && this.clientHeight > 0) {
+				const top = this._selected.offsetTop;
+				const bottom = top + this._selected.offsetHeight;
+				const visible =
+					bottom > this.scrollTop &&
+					top < this.scrollTop + this.clientHeight;
+				if (!visible) {
+					this.scrollTop = top - this.clientHeight / 2;
+				}
+			}
+		} else if (this._selected) {
+			// scroll the selected example to the middle of the list
+			this.scrollTop = this._selected.offsetTop - this.clientHeight / 2;
 		}
 	}
 
@@ -85,14 +122,16 @@ export class ToneSidebar extends LitElement {
 			.split("/")
 			.pop()
 			.replace(/\.html$/, "");
-		const examples = this._examples[group];
+		const examples = EXAMPLES[group];
 		return html`
 			<ul id="group">
 				<span>${group}</span>
 				${Object.keys(examples).map(
 					(name) => html`
 						<li ?selected=${exampleName === examples[name]}>
-							<a href=${examples[name]}>${name}</a>
+							<a href=${examples[name]} @click=${this._saveScroll}
+								>${name}</a
+							>
 						</li>
 					`
 				)}
@@ -101,11 +140,7 @@ export class ToneSidebar extends LitElement {
 	}
 
 	protected override render() {
-		return this._loading
-			? "loading"
-			: Object.keys(this._examples).map((group) =>
-					this._renderGroup(group)
-				);
+		return Object.keys(EXAMPLES).map((group) => this._renderGroup(group));
 	}
 }
 

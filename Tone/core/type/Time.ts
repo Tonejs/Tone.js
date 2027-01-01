@@ -1,4 +1,6 @@
 import { getContext } from "../Global.js";
+import { floor } from "../util/Math.js";
+import { isObject } from "../util/TypeCheck.js";
 import { ftom } from "./Conversions.js";
 import {
 	TimeBaseClass,
@@ -44,12 +46,8 @@ export class TimeClass<
 			},
 			quantize: {
 				method: (capture: string): Type => {
-					const quantTo = new TimeClass(
-						this.context,
-						capture
-					).valueOf();
 					return this._secondsToUnits(
-						this.context.transport.nextSubdivision(quantTo)
+						this.context.transport.nextSubdivision(capture)
 					);
 				},
 				regexp: /^@(.+)/,
@@ -134,9 +132,9 @@ export class TimeClass<
 		if (parseFloat(((quarters % 1) * 4).toFixed(3)) >= 4) {
 			quarters = Math.ceil(quarters);
 		}
-		const measures = Math.floor(quarters / this._getTimeSignature());
+		const measures = floor(quarters / this._getTimeSignature());
 		let sixteenths = (quarters % 1) * 4;
-		quarters = Math.floor(quarters) % this._getTimeSignature();
+		quarters = floor(quarters) % this._getTimeSignature();
 		const sixteenthString = sixteenths.toString();
 		if (sixteenthString.length > 3) {
 			// the additional parseFloat removes insignificant trailing zeroes
@@ -150,6 +148,29 @@ export class TimeClass<
 	 * Return the time in ticks.
 	 */
 	toTicks(): Ticks {
+		if (this._val instanceof TimeBaseClass) {
+			if (
+				this._val.defaultUnits === "s" ||
+				this._val.defaultUnits === "i"
+			) {
+				return this._val.toTicks();
+			}
+		} else if (isObject(this._val)) {
+			return this._evaluateObject((t) => t.toTicks());
+		}
+		const matched = this._matchExpression();
+		if (matched) {
+			if (matched.unit === "i") {
+				return parseInt(matched.captures[0], 10);
+			}
+			const beats = this._beatsForExpression(
+				matched.unit,
+				matched.captures
+			);
+			if (beats !== null) {
+				return beats * this._getPPQ();
+			}
+		}
 		const quarterTime = this._beatsToUnits(1);
 		const quarters = this.valueOf() / quarterTime;
 		return quarters * this._getPPQ();

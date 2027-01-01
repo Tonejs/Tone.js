@@ -4,6 +4,7 @@ import { BasicTests } from "../../test/helper/Basic.js";
 import { atTime, Offline } from "../../test/helper/Offline.js";
 import { Time } from "../core/type/Time.js";
 import { noOp } from "../core/util/Interface.js";
+import { Oscillator } from "../source/oscillator/Oscillator.js";
 import { Sequence } from "./Sequence.js";
 
 describe("Sequence", () => {
@@ -150,6 +151,28 @@ describe("Sequence", () => {
 			});
 		});
 
+		it("can read a subsequence in a frozen events array", async () => {
+			await Offline(() => {
+				const events = [[0, 1]];
+				Object.freeze(events);
+				const seq = new Sequence(noOp, events);
+				expect(seq.events[0]).to.equal(events[0]);
+				seq.dispose();
+			});
+		});
+
+		it("keeps a nested sequence editable when its index changes", async () => {
+			await Offline(() => {
+				const seq = new Sequence(noOp, [0, [1, [2, 3]]]);
+				const nested = seq.events[1][1];
+				seq.events.shift();
+				expect(seq.events[0][1]).to.equal(nested);
+				nested.splice(0, 1);
+				expect(seq.length).to.equal(2);
+				seq.dispose();
+			});
+		});
+
 		it("can remove all of the events", async () => {
 			await Offline(() => {
 				const seq = new Sequence(noOp, [0, 1, 2, 3, 4, 5]);
@@ -188,6 +211,37 @@ describe("Sequence", () => {
 				transport.start();
 			}, 1);
 			expect(invoked).to.equal(6);
+		});
+
+		it("reports its playback state", async () => {
+			await Offline(({ transport }) => {
+				const seq = new Sequence(noOp, [0, 1]);
+				expect(seq.state).to.equal("stopped");
+				seq.start(0);
+				transport.start(0);
+				expect(seq.state).to.equal("started");
+				seq.stop(0);
+				expect(seq.state).to.equal("stopped");
+				seq.dispose();
+			});
+		});
+
+		it("can cancel a scheduled stop", async () => {
+			const values: number[] = [];
+			await Offline(({ transport }) => {
+				const seq = new Sequence(
+					(_, value) => {
+						values.push(value);
+					},
+					[0, 1, 2],
+					0.1
+				);
+				seq.loop = false;
+				seq.start(0).stop(0.15);
+				seq.cancel(0.15);
+				transport.start(0);
+			}, 0.5);
+			expect(values).to.deep.equal([0, 1, 2]);
 		});
 
 		it("passes in the scheduled time to the callback", async () => {
@@ -307,6 +361,26 @@ describe("Sequence", () => {
 			expect(count).to.equal(4);
 		});
 
+		it("plays edits to nested events after the sequence has started", async () => {
+			const values: number[] = [];
+			await Offline(({ transport }) => {
+				const seq = new Sequence(
+					(_, value) => {
+						values.push(value);
+					},
+					[0, [1, [2, 3]]],
+					"8n"
+				).start(0);
+				seq.loop = false;
+				transport.start(0);
+
+				return atTime(0.1, () => {
+					seq.events[1][1][0] = 4;
+				});
+			}, 0.55);
+			expect(values).to.deep.equal([0, 1, 4, 3]);
+		});
+
 		it("starts an event added after the seq was started", async () => {
 			let invoked = false;
 			await Offline(({ transport }) => {
@@ -401,6 +475,30 @@ describe("Sequence", () => {
 				transport.start();
 			}, 0.7);
 			expect(invoked).to.be.true;
+		});
+
+		it("starts an oscillator in a Sequence without duplicate-time errors across pause/resume (#1256)", async () => {
+			const startedTimes: number[] = [];
+			await Offline(({ transport }) => {
+				transport.bpm.value = 110;
+				const osc = new Oscillator().toDestination();
+				new Sequence(
+					(time, freq) => {
+						osc.frequency.setValueAtTime(freq, time);
+						osc.start(time);
+						startedTimes.push(time);
+					},
+					[220, 330, 440, 550],
+					"16n"
+				).start(0);
+				// Mid-tick pause and resume should not double-trigger a step or
+				// throw "Start time must be strictly greater than previous start time".
+				transport.start(0).pause(0.25).start(0.35);
+			}, 0.8);
+			expect(startedTimes.length).to.be.greaterThan(4);
+			for (let i = 1; i < startedTimes.length; i++) {
+				expect(startedTimes[i]).to.be.greaterThan(startedTimes[i - 1]);
+			}
 		});
 	});
 

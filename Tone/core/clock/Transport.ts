@@ -31,7 +31,7 @@ import { assertUsedScheduleTime } from "../util/Debug.js";
 import { optionsFromArguments } from "../util/Defaults.js";
 import { Emitter } from "../util/Emitter.js";
 import { readOnly, writable } from "../util/Interface.js";
-import { IntervalTimeline } from "../util/IntervalTimeline.js";
+import { ceil, EQ, floor, GTE, mod } from "../util/Math.js";
 import { Timeline } from "../util/Timeline.js";
 import { isArray, isDefined } from "../util/TypeCheck.js";
 import { Clock } from "./Clock.js";
@@ -56,7 +56,8 @@ type TransportEventNames =
 	| "loop"
 	| "loopEnd"
 	| "loopStart"
-	| "ticks";
+	| "ticks"
+	| "cancel";
 
 interface SyncedSignalEvent {
 	signal: Signal;
@@ -158,7 +159,14 @@ export class TransportInstance
 	/**
 	 * All the events in an object to keep track by ID
 	 */
-	private _scheduledEvents = {};
+	private _scheduledEvents: Record<
+		string,
+		{
+			event: TransportEvent;
+			timeline: Timeline<TransportEvent>;
+			time: Ticks;
+		}
+	> = {};
 
 	/**
 	 * The scheduled events.
@@ -168,7 +176,7 @@ export class TransportInstance
 	/**
 	 * Repeated events
 	 */
-	private _repeatedEvents: IntervalTimeline = new IntervalTimeline();
+	private _repeatedEvents: Timeline<TransportRepeatEvent> = new Timeline();
 
 	/**
 	 * All of the synced Signals
@@ -239,7 +247,9 @@ export class TransportInstance
 	private _processTick(tickTime: Seconds, ticks: Ticks = 0): void {
 		// do the loop test
 		if (this._loop.get(tickTime)) {
-			if (ticks >= this._loopEnd) {
+			// loopEnd can convert to a hair over a whole tick (e.g. 1152.0000000000002),
+			// which a plain >= would only reach one tick late
+			if (GTE(ticks, this._loopEnd)) {
 				this.emit("loopEnd", tickTime);
 				this._clock.setTicksAtTime(this._loopStart, tickTime);
 				ticks = this._loopStart;
@@ -251,15 +261,17 @@ export class TransportInstance
 				this.emit("loop", tickTime);
 			}
 		}
+		const tick = floor(ticks);
+		const tickOffset = Math.max(0, ticks - tick);
 		// handle swing
 		if (
 			this._swingAmount > 0 &&
-			ticks % this._ppq !== 0 && // not on a downbeat
-			ticks % (this._swingTicks * 2) !== 0
+			mod(tick, this._ppq) !== 0 && // not on a downbeat
+			mod(tick, this._swingTicks * 2) !== 0
 		) {
 			// add some swing
 			const progress =
-				(ticks % (this._swingTicks * 2)) / (this._swingTicks * 2);
+				mod(tick, this._swingTicks * 2) / (this._swingTicks * 2);
 			const amount = Math.sin(progress * Math.PI) * this._swingAmount;
 			tickTime +=
 				new TicksClass(
@@ -269,7 +281,9 @@ export class TransportInstance
 		}
 		// invoke the timeline events scheduled on this tick
 		enterScheduledCallback(true);
-		this._timeline.forEachAtTime(ticks, (event) => event.invoke(tickTime));
+		this._timeline.forEachAtTime(tick, (event) =>
+			event.invoke(tickTime, tickOffset)
+		);
 		enterScheduledCallback(false);
 	}
 
@@ -293,11 +307,15 @@ export class TransportInstance
 		callback: TransportCallback,
 		time: TransportTime | TransportTimeClass
 	): number {
+		const computedTime = new TransportTimeClass(
+			this.context,
+			time
+		).toTicks();
 		const event = new TransportEvent(this, {
 			callback,
-			time: new TransportTimeClass(this.context, time).toTicks(),
+			time: computedTime,
 		});
-		return this._addEvent(event, this._timeline);
+		return this._addEvent(event, this._timeline, computedTime);
 	}
 
 	/**
@@ -321,17 +339,20 @@ export class TransportInstance
 		callback: TransportCallback,
 		interval: Time | TimeClass,
 		startTime?: TransportTime | TransportTimeClass,
-		duration: Time = Infinity
+		duration: Time | TimeClass = Infinity
 	): number {
+		const computedTime = new TransportTimeClass(
+			this.context,
+			startTime
+		).toTicks();
 		const event = new TransportRepeatEvent(this, {
 			callback,
 			duration: new TimeClass(this.context, duration).toTicks(),
 			interval: new TimeClass(this.context, interval).toTicks(),
-			time: new TransportTimeClass(this.context, startTime).toTicks(),
+			time: computedTime,
 		});
 		// kick it off if the Transport is started
-		// @ts-ignore
-		return this._addEvent(event, this._repeatedEvents);
+		return this._addEvent(event, this._repeatedEvents, computedTime);
 	}
 
 	/**
@@ -344,12 +365,16 @@ export class TransportInstance
 		callback: TransportCallback,
 		time: TransportTime | TransportTimeClass
 	): number {
+		const computedTime = new TransportTimeClass(
+			this.context,
+			time
+		).toTicks();
 		const event = new TransportEvent(this, {
 			callback,
 			once: true,
-			time: new TransportTimeClass(this.context, time).toTicks(),
+			time: computedTime,
 		});
-		return this._addEvent(event, this._timeline);
+		return this._addEvent(event, this._timeline, computedTime);
 	}
 
 	/**
@@ -373,11 +398,13 @@ export class TransportInstance
 	 */
 	private _addEvent(
 		event: TransportEvent,
-		timeline: Timeline<TransportEvent>
+		timeline: Timeline<TransportEvent>,
+		time: Ticks
 	): number {
 		this._scheduledEvents[event.id.toString()] = {
 			event,
 			timeline,
+			time,
 		};
 		timeline.add(event);
 		return event.id;
@@ -390,13 +417,33 @@ export class TransportInstance
 	 * @param after Clear all events after this time.
 	 */
 	cancel(after: TransportTime = 0): this {
-		const computedAfter = this.toTicks(after);
-		this._timeline.forEachFrom(computedAfter, (event) =>
-			this.clear(event.id)
-		);
-		this._repeatedEvents.forEachFrom(computedAfter, (event) =>
-			this.clear(event.id)
-		);
+		const afterTime = new TransportTimeClass(this.context, after);
+		const computedAfter = afterTime.toTicks();
+		const afterTick = floor(computedAfter);
+		// Cancel repeat events first so their dispose() cleans up their own
+		// buffered occurrences on _timeline.
+		this._repeatedEvents.forEachFrom(afterTick, (event) => {
+			const item = this._scheduledEvents[event.id.toString()];
+			if (item && GTE(item.time, computedAfter)) {
+				this.clear(event.id);
+			}
+		});
+		// Collect buffered occurrence IDs owned by surviving repeat events.
+		const repeatEventIds = new Set<number>();
+		this._repeatedEvents.forEach((event) => {
+			event.scheduledIds.forEach((id) => repeatEventIds.add(id));
+		});
+		this._timeline.forEachFrom(afterTick, (event) => {
+			const item = this._scheduledEvents[event.id.toString()];
+			if (
+				item &&
+				!repeatEventIds.has(event.id) &&
+				GTE(item.time, computedAfter)
+			) {
+				this.clear(event.id);
+			}
+		});
+		this.emit("cancel", afterTime.toSeconds());
 		return this;
 	}
 
@@ -514,7 +561,7 @@ export class TransportInstance
 	 * When the Transport.loop = true, this is the starting position of the loop.
 	 */
 	get loopStart(): Time {
-		return new TimeClass(this.context, this._loopStart, "i").toSeconds();
+		return new TicksClass(this.context, this._loopStart).toSeconds();
 	}
 	set loopStart(startPosition: Time) {
 		this._loopStart = this.toTicks(startPosition);
@@ -524,7 +571,7 @@ export class TransportInstance
 	 * When the Transport.loop = true, this is the ending position of the loop.
 	 */
 	get loopEnd(): Time {
-		return new TimeClass(this.context, this._loopEnd, "i").toSeconds();
+		return new TicksClass(this.context, this._loopEnd).toSeconds();
 	}
 	set loopEnd(endPosition: Time) {
 		this._loopEnd = this.toTicks(endPosition);
@@ -632,18 +679,18 @@ export class TransportInstance
 		assertUsedScheduleTime();
 
 		// "floor" ensures that any events scheduled on this tick will be called.
-		t = Math.floor(t);
+		t = floor(t);
 
-		if (this._clock.ticks === t) {
+		const now = this.now();
+		if (EQ(this._clock.getTicksAtTime(now), t)) {
 			return;
 		}
-		const now = this.now();
 		// stop everything synced to the transport
 		if (this.state === "started") {
 			const ticks = this._clock.getTicksAtTime(now);
 			// schedule to start on the next tick, #573
 			const remainingTick = this._clock.frequency.getDurationOfTicks(
-				Math.ceil(ticks) - ticks,
+				Math.max(0, ceil(ticks) - ticks),
 				now
 			);
 			const time = now + remainingTick;
@@ -652,8 +699,8 @@ export class TransportInstance
 			// restart it with the new time
 			this.emit("start", time, this._clock.getSecondsAtTime(time));
 		} else {
-			this.emit("ticks", now);
 			this._clock.setTicksAtTime(t, now);
+			this.emit("ticks", now);
 		}
 	}
 
@@ -733,7 +780,7 @@ export class TransportInstance
 			const now = this.now();
 			// the remainder of the current ticks and the subdivision
 			const transportPos = this.getTicksAtTime(now);
-			const remainingTicks = subdivision - (transportPos % subdivision);
+			const remainingTicks = subdivision - mod(transportPos, subdivision);
 			return this._clock.nextTickTime(remainingTicks, now);
 		}
 	}

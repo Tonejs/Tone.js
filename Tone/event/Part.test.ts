@@ -30,6 +30,14 @@ describe("Part", () => {
 			});
 		});
 
+		it("can get its values as an object", async () => {
+			await Offline(() => {
+				const part = new Part(noOp, [[0, "C4"]]);
+				expect(part.get().loop).to.equal(false);
+				part.dispose();
+			});
+		});
+
 		it("can pass in arguments in options object", async () => {
 			await Offline(() => {
 				const callback = noOp;
@@ -148,6 +156,54 @@ describe("Part", () => {
 			expect(count).to.equal(2);
 		});
 
+		it("cancels everything and can be started again when no time is given to 'cancel'", async () => {
+			const invokedAt: number[] = [];
+			await Offline(({ transport }) => {
+				const part = new Part(
+					(time) => {
+						invokedAt.push(time);
+					},
+					[0, 0.2]
+				).start(0);
+				transport.start(0);
+				return atTime(0.1, () => {
+					expect(part.state).to.equal("started");
+					part.cancel();
+					expect(part.state).to.equal("stopped");
+					part.start(0.3);
+					expect(part.state).to.equal("stopped");
+				});
+			}, 0.6);
+			expect(invokedAt.length).to.equal(3);
+			expect(invokedAt[0]).to.be.closeTo(0, 0.01);
+			expect(invokedAt[1]).to.be.closeTo(0.3, 0.01);
+			expect(invokedAt[2]).to.be.closeTo(0.5, 0.01);
+		});
+
+		it("cancels a part started with an offset", async () => {
+			await Offline(({ transport }) => {
+				const part = new Part(() => {
+					throw new Error("should not be called");
+				}, [0, 1]).start(0, 0.9);
+				part.cancel(0);
+				expect(part.state).to.equal("stopped");
+				transport.start(0);
+			}, 0.3);
+		});
+
+		it("cancels a looping part started with an offset via transport.cancel(0)", async () => {
+			await Offline(({ transport }) => {
+				const part = new Part(() => {
+					throw new Error("should not be called");
+				}, [0, 0.25]);
+				part.loop = true;
+				part.loopEnd = 0.5;
+				part.start(0, 1.05);
+				transport.cancel(0);
+				transport.start(0);
+			}, 0.6);
+		});
+
 		it("can add an event as a time and value", async () => {
 			await Offline(() => {
 				const part = new Part();
@@ -218,6 +274,20 @@ describe("Part", () => {
 				});
 				expect(part.length).to.equal(2);
 				part.remove(0.2);
+				expect(part.length).to.equal(0);
+				part.dispose();
+			});
+		});
+
+		it("can remove an event when time differs within epsilon", async () => {
+			await Offline(({ transport }) => {
+				transport.bpm.value = 90;
+				// 7 eighth-note triplets = 448 ticks, converts via seconds to 447.99999999999994
+				const part = new Part({
+					events: [["448i", "C3"]],
+				});
+				expect(part.length).to.equal(1);
+				part.remove(Time("8t").toSeconds() * 7);
 				expect(part.length).to.equal(0);
 				part.dispose();
 			});
@@ -788,6 +858,28 @@ describe("Part", () => {
 				transport.start(0.2).stop(0.61).start(0.8);
 			}, 2);
 			expect(eventTimeIndex).to.equal(8);
+		});
+
+		it("applies epsilon comparisons when updating loop boundaries", async () => {
+			const fired: (string | number)[] = [];
+			await Offline(({ transport }) => {
+				// 120 BPM, 192 PPQ = 384 ticks/s
+				const part = new Part({
+					events: [
+						[0, "start"],
+						[0.25, "mid"],
+						[0.5, "end"],
+					],
+					callback: (_time, value) => fired.push(value),
+				}).start(0);
+				// loopStart a hair above 0 and loopEnd a hair above 0.5 (192 ticks)
+				part.loop = true;
+				part.loopStart = 1e-7 / 384;
+				part.loopEnd = (192 + 1e-7) / 384;
+				transport.start(0);
+			}, 0.9);
+			// "start" should stay included, "end" should be excluded on both iterations
+			expect(fired).to.deep.equal(["start", "mid", "start", "mid"]);
 		});
 
 		it("reports the progress of the loop", async () => {

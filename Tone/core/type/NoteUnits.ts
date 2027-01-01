@@ -1,7 +1,28 @@
 // This file contains all of the valid note names for all pitches between C-4 and C11
 
 type Letter = "C" | "D" | "E" | "F" | "G" | "A" | "B";
-type Accidental = "bb" | "b" | "" | "#" | "x";
+
+type Accidental =
+	| "bbb"
+	| "bb"
+	| "b"
+	| "♭"
+	| ""
+	| "#"
+	| "♯"
+	| "##"
+	| "x"
+	| "###"
+	| "#x"
+	| "x#";
+
+/**
+ * Matches a note in Scientific Pitch Notation (pitch class + optional accidental + octave).
+ * @internal
+ */
+export const noteRegexp =
+	/^([a-g](?:bbb|bb|b|♭|###|##|#x|x#|#|♯|x)?)(-?[0-9]+)$/i;
+
 type Octave =
 	| -4
 	| -3
@@ -23,7 +44,7 @@ type Octave =
 /**
  * A note in Scientific pitch notation.
  * The pitch class + octave number
- * e.g. "C4", "D#3", "G-1"
+ * e.g. "C4", "D#3", "D♯3", "B♭2", "G-1"
  * @category Unit
  */
 export type Note = `${Letter}${Accidental}${Octave}`;

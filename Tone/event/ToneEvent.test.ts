@@ -80,6 +80,16 @@ describe("ToneEvent", () => {
 				note.dispose();
 			});
 		});
+
+		it("can get the values of an event without a value", async () => {
+			await Offline(() => {
+				const note = new ToneEvent();
+				const values = note.get();
+				expect(values).to.not.have.property("value");
+				expect(values.loop).to.equal(false);
+				note.dispose();
+			});
+		});
 	});
 
 	context("ToneEvent callback", () => {
@@ -222,6 +232,56 @@ describe("ToneEvent", () => {
 				};
 			}, 0.5);
 		});
+
+		it("fires new ToneEvents started after changing the transport bpm (#1145)", async () => {
+			const invoked: Record<string, number> = {};
+			await Offline(({ transport }) => {
+				transport.bpm.value = 120;
+				transport.start(0);
+				return [
+					atTime(0.2, () => {
+						new ToneEvent((t) => (invoked.before = t)).start();
+					}),
+					atTime(0.5, () => {
+						transport.bpm.value = 70;
+						new ToneEvent((t) => (invoked.afterLower = t)).start();
+						new ToneEvent((t) => (invoked.relative = t)).start(
+							"+0.1"
+						);
+					}),
+					atTime(0.8, () => {
+						transport.bpm.value = 180;
+						new ToneEvent((t) => (invoked.afterRaise = t)).start();
+					}),
+				];
+			}, 1.1);
+			expect(invoked.before).to.be.closeTo(0.2, 0.02);
+			expect(invoked.afterLower).to.be.closeTo(0.5, 0.02);
+			expect(invoked.relative).to.be.closeTo(0.6, 0.02);
+			expect(invoked.afterRaise).to.be.closeTo(0.8, 0.02);
+		});
+
+		it("does not double-trigger ToneEvent callbacks at non-120 bpm or after pause/resume (#1049)", async () => {
+			for (const bpm of [110, 137]) {
+				const times: number[] = [];
+				await Offline(({ transport }) => {
+					transport.bpm.value = bpm;
+					new ToneEvent({
+						callback(time): void {
+							times.push(time);
+						},
+						loop: true,
+						loopEnd: "8n",
+					}).start(0);
+					// pause mid-tick and resume
+					transport.start(0).pause(0.333).start(0.417);
+				}, 1.5);
+				expect(times.length).to.be.greaterThan(3);
+				for (let i = 1; i < times.length; i++) {
+					expect(times[i] - times[i - 1]).to.be.greaterThan(0.15);
+				}
+			}
+		});
 	});
 
 	context("Looping", () => {
@@ -238,6 +298,49 @@ describe("ToneEvent", () => {
 				transport.start(0);
 			}, 0.8);
 			expect(callCount).to.equal(4);
+		});
+
+		it("can start a loop with an offset", async () => {
+			const callTimes: number[] = [];
+			await Offline(({ transport }) => {
+				new ToneEvent({
+					callback(time): void {
+						callTimes.push(time);
+					},
+					loop: true,
+					loopEnd: 0.5,
+				}).start(0, 0.3);
+				transport.start(0);
+			}, 0.8);
+			expect(callTimes.length).to.equal(2);
+			expect(callTimes[0]).to.be.closeTo(0.2, 0.01);
+			expect(callTimes[1]).to.be.closeTo(0.7, 0.01);
+		});
+
+		it("starts immediately when offset is an exact multiple of loopEnd", async () => {
+			const callTimes: number[] = [];
+			await Offline(({ transport }) => {
+				new ToneEvent({
+					callback(time): void {
+						callTimes.push(time);
+					},
+					loop: true,
+					loopEnd: 0.3,
+				}).start(0, 0.9);
+				transport.start(0);
+			}, 0.5);
+			expect(callTimes.length).to.equal(2);
+			expect(callTimes[0]).to.be.closeTo(0, 0.01);
+			expect(callTimes[1]).to.be.closeTo(0.3, 0.01);
+		});
+
+		it("does not trigger a non-looping event when offset is past its start", async () => {
+			await Offline(({ transport }) => {
+				new ToneEvent(() => {
+					throw new Error("should not be called");
+				}).start(0, 0.2);
+				transport.start(0);
+			}, 0.4);
 		});
 
 		it("can be set to loop at a specific interval", async () => {

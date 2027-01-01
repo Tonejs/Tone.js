@@ -1,6 +1,7 @@
 import { AutomationEvent, Param, ParamOptions } from "../context/Param.js";
 import { Seconds, Ticks, Time, UnitMap, UnitName } from "../type/Units.js";
 import { optionsFromArguments } from "../util/Defaults.js";
+import { EQ } from "../util/Math.js";
 import { Timeline } from "../util/Timeline.js";
 import { isUndef } from "../util/TypeCheck.js";
 
@@ -178,23 +179,28 @@ export class TickParam<
 				ticks: 0,
 				time: 0,
 				type: "setValueAtTime",
-				value: 0,
+				value: this._initialValue,
 			};
 		} else if (isUndef(event.ticks)) {
 			const previousEvent = this._events.previousEvent(event);
 			event.ticks = this._getTicksUntilEvent(previousEvent, event.time);
 		}
-		const val0 = this._fromType(this.getValueAtTime(event.time));
-		let val1 = this._fromType(this.getValueAtTime(time));
-		// if it's right on the line, take the previous value
-		const onTheLineEvent = this._events.get(time);
-		if (
-			onTheLineEvent &&
-			onTheLineEvent.time === time &&
-			onTheLineEvent.type === "setValueAtTime"
-		) {
-			val1 = this._fromType(this.getValueAtTime(time - this.sampleTime));
+		if (time <= event.time) {
+			return event.ticks;
 		}
+		const val0 = event.value;
+		let val1 = val0;
+		const nextEvent = this._events.getAfter(event.time);
+		if (nextEvent?.type === "linearRampToValueAtTime") {
+			val1 = this._linearInterpolate(
+				event.time,
+				val0,
+				nextEvent.time,
+				nextEvent.value,
+				time
+			);
+		}
+		// integrate the rate over [event.time, time] (trapezoid area)
 		return 0.5 * (time - event.time) * (val0 + val1) + event.ticks;
 	}
 
@@ -229,7 +235,7 @@ export class TickParam<
 	getTimeOfTick(tick: Ticks): Seconds {
 		const before = this._events.get(tick, "ticks");
 		const after = this._events.getAfter(tick, "ticks");
-		if (before?.ticks === tick) {
+		if (before && EQ(before.ticks, tick)) {
 			return before.time;
 		} else if (
 			before &&
@@ -237,15 +243,18 @@ export class TickParam<
 			after.type === "linearRampToValueAtTime" &&
 			before.value !== after.value
 		) {
-			const val0 = this._fromType(this.getValueAtTime(before.time));
-			const val1 = this._fromType(this.getValueAtTime(after.time));
+			const val0 = before.value;
+			const val1 = after.value;
 			const delta = (val1 - val0) / (after.time - before.time);
 			const k = Math.sqrt(
-				Math.pow(val0, 2) - 2 * delta * (before.ticks - tick)
+				Math.max(
+					0,
+					Math.pow(val0, 2) - 2 * delta * (before.ticks - tick)
+				)
 			);
 			const sol1 = (-val0 + k) / delta;
 			const sol2 = (-val0 - k) / delta;
-			return (sol1 > 0 ? sol1 : sol2) + before.time;
+			return (sol1 >= 0 ? sol1 : sol2) + before.time;
 		} else if (before) {
 			if (before.value === 0) {
 				return Infinity;

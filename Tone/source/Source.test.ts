@@ -288,6 +288,20 @@ describe("Source", () => {
 			}, 0.1);
 		});
 
+		it("does not double-start when transport starts at the source's start time at non-120 bpm", async () => {
+			const buffer = await Offline(({ transport }) => {
+				transport.bpm.value = 100;
+				const ones = ToneAudioBuffer.fromArray(
+					new Float32Array(4096).fill(1)
+				);
+				const player = new Player(ones).toDestination();
+				player.sync().start(0.7);
+				transport.start(0.01, 0.7);
+			}, 0.05);
+			// If double-started, the two overlapping buffers would sum to 2.
+			expect(buffer.getValueAtTime(0.02)).to.be.closeTo(1, 0.01);
+		});
+
 		it("can sync its start to the transport after a delay", () => {
 			return Offline(({ transport }) => {
 				const source = new Oscillator();
@@ -491,6 +505,89 @@ describe("Source", () => {
 			}, 0.5);
 
 			expect(onStopCount).to.equal(1);
+		});
+
+		it("can reschedule a synced source after transport.cancel(0) (#1076)", async () => {
+			const output = await Offline(({ transport }) => {
+				const source = new Player(rampBuffer).toDestination();
+				source.sync();
+				source.start(0.2).stop(0.4);
+				transport.cancel(0);
+				source.start(0.05).stop(0.2);
+				transport.start(0);
+			}, 0.5);
+			expect(output.getValueAtTime(0.01)).to.equal(0);
+			expect(output.getValueAtTime(0.1)).to.be.closeTo(0.05, 0.01);
+			expect(output.getValueAtTime(0.25)).to.equal(0);
+		});
+
+		it("does not play a cancelled synced source when starting mid-interval", async () => {
+			const output = await Offline(({ transport }) => {
+				const source = new Player(rampBuffer).toDestination();
+				source.sync().start(0.1).stop(0.4);
+				transport.cancel(0);
+				transport.start(0, 0.2);
+				expect(source.state).to.equal("stopped");
+			}, 0.3);
+			expect(output.isSilent()).to.be.true;
+		});
+
+		it("keeps events before the cancel time and cancels events at or after it", async () => {
+			const output = await Offline(({ transport }) => {
+				const source = new Player(rampBuffer).toDestination();
+				source.sync().start(0.1).stop(0.2);
+				transport.cancel(0.2);
+				transport.start(0).stop(0.4);
+				return atTime(0.3, () => {
+					expect(source.state).to.equal("started");
+				});
+			}, 0.5);
+			expect(output.getValueAtTime(0.05)).to.equal(0);
+			expect(output.getValueAtTime(0.3)).to.be.closeTo(0.2, 0.01);
+			expect(output.getValueAtTime(0.45)).to.equal(0);
+		});
+
+		it("stops a playing synced source when its active start is cancelled", async () => {
+			const output = await Offline(({ transport }) => {
+				const source = new Player(rampBuffer).toDestination();
+				source.sync().start(0.05).stop(0.4);
+				transport.start(0);
+				return atTime(0.15, () => {
+					transport.cancel(0);
+					expect(source.state).to.equal("stopped");
+				});
+			}, 0.4);
+			expect(output.getValueAtTime(0.1)).to.be.closeTo(0.05, 0.01);
+			expect(output.getValueAtTime(0.25)).to.equal(0);
+		});
+
+		it("keeps a playing synced source running when cancelling after its start", async () => {
+			const output = await Offline(({ transport }) => {
+				const source = new Player(rampBuffer).toDestination();
+				source.sync().start(0.05).stop(0.25);
+				transport.start(0);
+				return atTime(0.15, () => {
+					transport.cancel(0.2);
+					expect(source.state).to.equal("started");
+				});
+			}, 0.4);
+			expect(output.getValueAtTime(0.1)).to.be.closeTo(0.05, 0.01);
+			expect(output.getValueAtTime(0.3)).to.be.closeTo(0.25, 0.01);
+		});
+
+		it("does not cancel an unsynced source when transport.cancel is called", async () => {
+			const output = await Offline(({ transport }) => {
+				const source = new Player(rampBuffer).toDestination();
+				source.sync().start(0.1);
+				source.unsync();
+				source.start(0.05).stop(0.2);
+				transport.cancel(0);
+				return atTime(0.1, () => {
+					expect(source.state).to.equal("started");
+				});
+			}, 0.3);
+			expect(output.getValueAtTime(0.1)).to.be.closeTo(0.05, 0.01);
+			expect(output.getValueAtTime(0.25)).to.equal(0);
 		});
 	});
 });
