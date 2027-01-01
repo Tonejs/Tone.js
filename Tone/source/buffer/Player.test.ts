@@ -661,6 +661,21 @@ describe("Player", () => {
 			);
 		});
 
+		it("can be restarted when synced and already over", async () => {
+			const buff = await Offline(({ transport }) => {
+				const player = new Player(buffer).toDestination();
+				player.sync().start(0, 0, 0.1);
+				transport.start(0);
+				return atTime(0.2, () => {
+					player.restart(0.3, 0, 0.1);
+				});
+			}, 0.5);
+			expect(buff.getRmsAtTime(0.05)).to.be.greaterThan(0);
+			expect(buff.getRmsAtTime(0.2)).to.equal(0);
+			expect(buff.getRmsAtTime(0.35)).to.be.greaterThan(0);
+			expect(buff.getTimeOfLastSound()).to.be.closeTo(0.4, 0.02);
+		});
+
 		it("offsets correctly when started by the Transport", async () => {
 			const testSample =
 				buffer.toArray(0)[
