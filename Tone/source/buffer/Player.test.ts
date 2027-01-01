@@ -149,6 +149,20 @@ describe("Player", () => {
 				url: "./test/audio/sine.wav",
 			});
 		});
+
+		it("autostarts once when calling load", async () => {
+			let loaded = 0;
+			const buff = await Offline(async () => {
+				const player = new Player({
+					autostart: true,
+					onload: () => loaded++,
+				}).toDestination();
+				await player.load("./test/audio/sine.wav");
+				expect(player.state).to.equal("started");
+			}, 0.1);
+			expect(loaded).to.equal(1);
+			expect(buff.isSilent()).to.be.false;
+		});
 	});
 
 	context("Reverse", () => {

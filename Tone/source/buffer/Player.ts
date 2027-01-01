@@ -168,8 +168,8 @@ export class Player extends Source<PlayerOptions> {
 	 * @param url The url of the buffer to load. Filetype support depends on the browser.
 	 */
 	async load(url: string): Promise<this> {
+		// the buffer invokes _onload when it is loaded
 		await this._buffer.load(url);
-		this._onload();
 		return this;
 	}
 
