@@ -60,16 +60,15 @@ export class Delay extends ToneAudioNode<DelayOptions> {
 		]);
 		super(options);
 
-		const maxDelayInSeconds = this.toSeconds(options.maxDelay);
 		this._maxDelay = Math.max(
-			maxDelayInSeconds,
+			this.toSeconds(options.maxDelay),
 			this.toSeconds(options.delayTime)
 		);
 
 		this._delayNode =
 			this.input =
 			this.output =
-				this.context.createDelay(maxDelayInSeconds);
+				this.context.createDelay(this._maxDelay);
 
 		this.delayTime = new Param({
 			context: this.context,
