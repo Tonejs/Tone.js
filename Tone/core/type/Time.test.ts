@@ -177,6 +177,20 @@ describe("TimeClass", () => {
 			});
 		});
 
+		it("counts quarters and sixteenths from each bar in 7/8", () => {
+			return Offline(({ transport }) => {
+				transport.bpm.value = 120;
+				transport.timeSignature = [7, 8];
+				expect(Time("1m").toBarsBeatsSixteenths()).to.equal("1:0:0");
+				expect(Time("1:0:2").toBarsBeatsSixteenths()).to.equal("1:0:2");
+				expect(Time("1:2:1").toBarsBeatsSixteenths()).to.equal("1:2:1");
+				expect(Time(1.74996).toBarsBeatsSixteenths()).to.equal("1:0:0");
+				expect(
+					Ticks(3.5 * transport.PPQ).toBarsBeatsSixteenths()
+				).to.equal("1:0:0");
+			});
+		});
+
 		it("converts time into BarsBeatsSixteenths", () => {
 			return Offline(({ transport }) => {
 				expect(Time("3:1:3").toBarsBeatsSixteenths()).to.equal("3:1:3");
