@@ -125,22 +125,17 @@ export class TimeClass<
 	 */
 	toBarsBeatsSixteenths(): BarsBeatsSixteenths {
 		const quarterTime = this._beatsToUnits(1);
-		let quarters = this.valueOf() / quarterTime;
-		quarters = parseFloat(quarters.toFixed(4));
-		// sixteenths are rounded to 3 decimals below, so a value that rounds up
-		// to 4 sixteenths is really the start of the next beat
-		if (parseFloat(((quarters % 1) * 4).toFixed(3)) >= 4) {
-			quarters = Math.ceil(quarters);
-		}
-		const measures = floor(quarters / this._getTimeSignature());
-		let sixteenths = (quarters % 1) * 4;
-		quarters = floor(quarters) % this._getTimeSignature();
-		const sixteenthString = sixteenths.toString();
-		if (sixteenthString.length > 3) {
-			// the additional parseFloat removes insignificant trailing zeroes
-			sixteenths = parseFloat(parseFloat(sixteenthString).toFixed(3));
-		}
-		const progress = [measures, quarters, sixteenths];
+		const quarters = parseFloat((this.valueOf() / quarterTime).toFixed(4));
+		// Round before splitting so a carry can reach the next bar even when
+		// the bar ends partway through a quarter note, as in 7/8.
+		const total = parseFloat((quarters * 4).toFixed(3));
+		const perMeasure = this._getTimeSignature() * 4;
+		const inMeasure = total % perMeasure;
+		const progress = [
+			floor(total / perMeasure),
+			floor(inMeasure / 4),
+			parseFloat((inMeasure % 4).toFixed(3)),
+		];
 		return progress.join(":") as BarsBeatsSixteenths;
 	}
 
