@@ -80,6 +80,15 @@ describe("TicksClass", () => {
 			});
 		});
 
+		it("converts a frequency in hertz to the ticks in one period", () => {
+			return Offline(({ transport }) => {
+				expect(Ticks("2hz").valueOf()).to.equal(transport.PPQ);
+				expect(Ticks(4, "hz").valueOf()).to.equal(transport.PPQ / 2);
+				transport.bpm.value = 90;
+				expect(Ticks("1.5hz").valueOf()).to.equal(transport.PPQ);
+			});
+		});
+
 		it("can convert from Frequency", () => {
 			return Offline(({ transport }) => {
 				expect(Ticks(Frequency(2)).valueOf()).to.equal(transport.PPQ);
