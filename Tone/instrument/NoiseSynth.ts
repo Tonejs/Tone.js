@@ -132,6 +132,11 @@ export class NoiseSynth extends Instrument<NoiseSynthOptions> {
 		if (this._syncState()) {
 			this._syncMethod("triggerAttack", 0);
 			this._syncMethod("triggerRelease", 0);
+
+			// make sure that the sound doesn't play after its been stopped
+			this.context.transport.on("stop", this._syncedRelease);
+			this.context.transport.on("pause", this._syncedRelease);
+			this.context.transport.on("loopEnd", this._syncedRelease);
 		}
 		return this;
 	}

@@ -429,6 +429,58 @@ describe("Sampler", () => {
 		});
 	});
 
+	context("Transport sync", () => {
+		it("stops when the transport is stopped", async () => {
+			const buffer = await Offline(({ transport }) => {
+				const sampler = new Sampler({ A4: A4_buffer })
+					.sync()
+					.toDestination();
+				sampler.triggerAttackRelease("A4", 1, 0);
+				transport.start(0).stop(0.3);
+			}, 0.8);
+			expect(buffer.getTimeOfLastSound()).to.be.closeTo(0.4, 0.01);
+		});
+
+		it("stops when the transport is paused", async () => {
+			const buffer = await Offline(({ transport }) => {
+				const sampler = new Sampler({ A4: A4_buffer })
+					.sync()
+					.toDestination();
+				sampler.triggerAttackRelease("A4", 1, 0);
+				transport.start(0).pause(0.3);
+			}, 0.8);
+			expect(buffer.getTimeOfLastSound()).to.be.closeTo(0.4, 0.01);
+		});
+
+		it("goes silent at the loop boundary", async () => {
+			const buffer = await Offline(({ transport }) => {
+				const sampler = new Sampler({ A4: A4_buffer })
+					.sync()
+					.toDestination();
+				sampler.triggerAttackRelease("A4", 0.5, 0.3);
+				transport.loopEnd = 0.5;
+				transport.loop = true;
+				transport.start(0);
+			}, 0.9);
+			expect(buffer.getRmsAtTime(0.1)).to.equal(0);
+			expect(buffer.getRmsAtTime(0.4)).to.be.above(0.1);
+			expect(buffer.getRmsAtTime(0.7)).to.equal(0);
+			expect(buffer.getRmsAtTime(0.85)).to.be.above(0.1);
+		});
+
+		it("does not stop with the transport after unsync", async () => {
+			const buffer = await Offline(({ transport }) => {
+				const sampler = new Sampler({ A4: A4_buffer })
+					.sync()
+					.toDestination()
+					.unsync();
+				sampler.triggerAttackRelease("A4", 0.5, 0);
+				transport.start(0).stop(0.2);
+			}, 0.8);
+			expect(buffer.getTimeOfLastSound()).to.be.closeTo(0.6, 0.01);
+		});
+	});
+
 	context("add samples", () => {
 		it("can add a note with its midi value", async () => {
 			const buffer = await Offline(() => {
