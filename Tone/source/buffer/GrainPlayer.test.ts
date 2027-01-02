@@ -5,6 +5,7 @@ import { CompareToFile } from "../../../test/helper/CompareToFile.js";
 import { Offline, whenBetween } from "../../../test/helper/Offline.js";
 import { SourceTests } from "../../../test/helper/SourceTests.js";
 import { ToneAudioBuffer } from "../../core/context/ToneAudioBuffer.js";
+import { getContext } from "../../core/Global.js";
 import { GrainPlayer } from "./GrainPlayer.js";
 
 describe("GrainPlayer", () => {
@@ -189,6 +190,50 @@ describe("GrainPlayer", () => {
 				bufferDuration * 0.5,
 				0.1
 			);
+		});
+	});
+
+	context("offset", () => {
+		// 1 second where the value of each sample is its position in seconds
+		function createRamp() {
+			const ramp = new Float32Array(getContext().sampleRate);
+			return ToneAudioBuffer.fromArray(
+				ramp.map((_, i) => i / ramp.length)
+			);
+		}
+
+		[0.5, 1, 2].forEach((playbackRate) => {
+			it(`starts at the offset when playbackRate = ${playbackRate}`, async () => {
+				const output = await Offline(() => {
+					new GrainPlayer({
+						url: createRamp(),
+						overlap: 0,
+						playbackRate,
+					})
+						.toDestination()
+						.start(0, 0.3);
+				}, 0.05);
+				expect(output.getValueAtTime(0.01)).to.be.closeTo(0.31, 0.001);
+			});
+
+			it(`starts at the correct position when the Transport is offset and playbackRate = ${playbackRate}`, async () => {
+				const output = await Offline(({ transport }) => {
+					new GrainPlayer({
+						url: createRamp(),
+						overlap: 0,
+						playbackRate,
+					})
+						.toDestination()
+						.sync()
+						.start(0, 0.3);
+					// 0.2 seconds of the Transport are 0.2 * playbackRate in the buffer
+					transport.start(0, 0.2);
+				}, 0.05);
+				expect(output.getValueAtTime(0.01)).to.be.closeTo(
+					0.3 + 0.2 * playbackRate + 0.01,
+					0.001
+				);
+			});
 		});
 	});
 

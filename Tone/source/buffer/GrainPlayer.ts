@@ -142,6 +142,17 @@ export class GrainPlayer extends Source<GrainPlayerOptions> {
 	}
 
 	/**
+	 * Factor in the playback rate to compute the buffer offset when the player
+	 * is synced to the Transport.
+	 */
+	protected _getSyncedStartOffset(
+		explicitOffset: Seconds,
+		transportElapsed: Seconds
+	): Seconds {
+		return explicitOffset + transportElapsed * this._playbackRate;
+	}
+
+	/**
 	 * Internal start method
 	 */
 	protected _start(time?: Time, offset?: Time, duration?: Time): void {
@@ -149,8 +160,8 @@ export class GrainPlayer extends Source<GrainPlayerOptions> {
 		offset = this.toSeconds(offset);
 		time = this.toSeconds(time);
 
-		const grainSize = 1 / this._clock.frequency.getValueAtTime(time);
-		this._clock.start(time, offset / grainSize);
+		// each tick moves the position by one grain, independent of the playbackRate
+		this._clock.start(time, offset / this._grainSize);
 
 		if (duration) {
 			this.stop(time + this.toSeconds(duration));
