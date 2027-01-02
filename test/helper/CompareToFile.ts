@@ -1,6 +1,5 @@
 import { Context } from "../../Tone/core/context/Context.js";
 import { Offline } from "../../Tone/core/context/Offline.js";
-import { ToneAudioBuffer } from "../../Tone/core/context/ToneAudioBuffer.js";
 import { Compare, TestAudioBuffer } from "./compare/index.js";
 
 /**
@@ -18,8 +17,11 @@ async function getBuffersToCompare(
 		const buffer = await Offline(callback, duration, channels, sampleRate);
 		new TestAudioBuffer(buffer).downloadWav(filename);
 	} else {
-		const loadedBuffer = await ToneAudioBuffer.fromUrl(filename);
-		const bufferB = new TestAudioBuffer(loadedBuffer);
+		const bufferB = await TestAudioBuffer.fromUrl(
+			filename,
+			channels,
+			sampleRate
+		);
 		const renderedBuffer = await Offline(
 			callback,
 			bufferB.duration,
