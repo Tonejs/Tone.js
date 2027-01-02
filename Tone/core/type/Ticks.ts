@@ -2,7 +2,7 @@ import { getContext } from "../Global.js";
 import { floor } from "../util/Math.js";
 import { TimeBaseUnit, TimeValue } from "./TimeBase.js";
 import { TransportTimeClass } from "./TransportTime.js";
-import { Seconds, Ticks } from "./Units.js";
+import { Hertz, Seconds, Ticks } from "./Units.js";
 
 /**
  * Ticks is a primitive type for encoding Time values.
@@ -33,6 +33,13 @@ export class TicksClass extends TransportTimeClass<Ticks> {
 	 */
 	protected _beatsToUnits(beats: number): Ticks {
 		return this._getPPQ() * beats;
+	}
+
+	/**
+	 * Convert the period of the frequency to ticks.
+	 */
+	protected _frequencyToUnits(freq: Hertz): Ticks {
+		return this._secondsToUnits(1 / freq);
 	}
 
 	/**
