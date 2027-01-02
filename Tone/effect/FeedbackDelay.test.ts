@@ -3,6 +3,7 @@ import { expect } from "chai";
 import { BasicTests } from "../../test/helper/Basic.js";
 import { CompareToFile } from "../../test/helper/CompareToFile.js";
 import { EffectTests } from "../../test/helper/EffectTests.js";
+import { Offline } from "../../test/helper/Offline.js";
 import { Oscillator } from "../source/oscillator/Oscillator.js";
 import { FeedbackDelay } from "./FeedbackDelay.js";
 import { FeedbackEffect } from "./FeedbackEffect.js";
@@ -22,6 +23,14 @@ describe("FeedbackDelay", () => {
 			"feedbackDelay.wav",
 			0.05
 		);
+	});
+
+	it("can have a delayTime greater than the default maxDelay", async () => {
+		const buffer = await Offline(() => {
+			const delay = new FeedbackDelay(1.5, 0).toDestination();
+			new Oscillator().connect(delay).start(0);
+		}, 1.6);
+		expect(buffer.getTimeOfFirstSound()).to.be.closeTo(1.5, 0.01);
 	});
 
 	context("API", () => {

@@ -2,7 +2,9 @@ import { expect } from "chai";
 
 import { BasicTests } from "../../../test/helper/Basic.js";
 import { connectFrom, connectTo } from "../../../test/helper/Connect.js";
+import { Offline } from "../../../test/helper/Offline.js";
 import { PassAudio } from "../../../test/helper/PassAudio.js";
+import { Oscillator } from "../../source/oscillator/Oscillator.js";
 import { connect } from "../context/ToneAudioNode.js";
 import { Delay } from "./Delay.js";
 
@@ -36,6 +38,14 @@ describe("Delay", () => {
 		const delay = new Delay(3);
 		expect(delay.delayTime.value).to.be.closeTo(3, 0.001);
 		delay.dispose();
+	});
+
+	it("delays the audio by a constructor delay time greater than maxDelay", async () => {
+		const buffer = await Offline(() => {
+			const delay = new Delay(1.5).toDestination();
+			new Oscillator().connect(delay).start(0);
+		}, 1.6);
+		expect(buffer.getTimeOfFirstSound()).to.be.closeTo(1.5, 0.01);
 	});
 
 	it("clamps the delayTime range between 0 and maxDelay", () => {
