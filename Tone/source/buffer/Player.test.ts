@@ -150,7 +150,7 @@ describe("Player", () => {
 			});
 		});
 
-		it("autostarts once when calling load", async () => {
+		it("starts automatically once when calling load", async () => {
 			let loaded = 0;
 			const buff = await Offline(async () => {
 				const player = new Player({
