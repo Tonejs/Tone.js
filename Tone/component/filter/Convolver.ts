@@ -65,13 +65,13 @@ export class Convolver extends ToneAudioNode<ConvolverOptions> {
 		this.input = new Gain({ context: this.context });
 		this.output = new Gain({ context: this.context });
 
+		// initially set normalization, which is only applied when the buffer is set
+		this.normalize = options.normalize;
+
 		// set if it's already loaded, set it immediately
 		if (this._buffer.loaded) {
 			this.buffer = this._buffer;
 		}
-
-		// initially set normalization
-		this.normalize = options.normalize;
 
 		// connect it up
 		this.input.chain(this._convolver, this.output);
@@ -114,7 +114,9 @@ export class Convolver extends ToneAudioNode<ConvolverOptions> {
 			this.input.disconnect();
 			this._convolver.disconnect();
 			// create and connect a new one
+			const normalize = this.normalize;
 			this._convolver = this.context.createConvolver();
+			this.normalize = normalize;
 			this.input.chain(this._convolver, this.output);
 		}
 		const buff = this._buffer.get();
