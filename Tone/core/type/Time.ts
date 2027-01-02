@@ -124,8 +124,7 @@ export class TimeClass<
 	 * Return the time encoded as Bars:Beats:Sixteenths.
 	 */
 	toBarsBeatsSixteenths(): BarsBeatsSixteenths {
-		const quarterTime = this._beatsToUnits(1);
-		let quarters = this.valueOf() / quarterTime;
+		let quarters = this.toSeconds() / (60 / this._getBpm());
 		quarters = parseFloat(quarters.toFixed(4));
 		// sixteenths are rounded to 3 decimals below, so a value that rounds up
 		// to 4 sixteenths is really the start of the next beat

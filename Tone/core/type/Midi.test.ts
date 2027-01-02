@@ -112,6 +112,21 @@ describe("MidiClass", () => {
 			expect(Midi(25).toFrequency()).to.equal(TonalMidi.midiToFreq(25));
 			expect(Midi(108).toFrequency()).to.equal(TonalMidi.midiToFreq(108));
 		});
+
+		it("can convert midi to the duration of one period", () => {
+			return Offline(({ transport }) => {
+				expect(Midi("A4").toSeconds()).to.be.closeTo(1 / 440, 1e-9);
+				expect(Midi("A4").toMilliseconds()).to.be.closeTo(
+					1000 / 440,
+					1e-6
+				);
+				expect(Time(Midi("A4")).valueOf()).to.be.closeTo(1 / 440, 1e-9);
+				// at 120bpm there are two quarter notes in a second
+				expect(Midi("A0").toTicks()).to.equal(
+					Math.floor((2 * transport.PPQ) / 27.5)
+				);
+			});
+		});
 	});
 
 	context("transpose/harmonize", () => {
